@@ -1,0 +1,83 @@
+# Herdr Picker 的中文文案（简体）。键与 en.toml 一一对应；缺的键回退到英文。
+
+[command]
+open_below = "Herdr：在下方打开"
+open_right = "Herdr：在右侧打开"
+
+[home]
+pick = "打开窗格"
+pick_detail = "连接到正在运行的 herdr-core 终端"
+space = "新建 space"
+space_detail = "在一个文件夹里新建 herdr space"
+tab = "新建标签页"
+tab_detail = "给某个 herdr space 加一个标签页"
+
+[sheet]
+home_placeholder = "Herdr…"
+home_noun = "操作"
+pick_placeholder = "查找 herdr-core 窗格…"
+pick_noun = "窗格"
+space_placeholder = "筛选文件夹，或输入路径…"
+space_noun = "文件夹"
+space_title = "新建 space"
+tab_placeholder = "给 herdr space 加标签页…"
+tab_noun = "space"
+
+[action]
+choose = "选择"
+open = "打开"
+add_tab = "加标签页"
+fold = "折叠"
+unfold = "展开"
+back = "返回"
+close = "关闭"
+retry = "重试"
+create_here = "在此新建"
+
+[view]
+all = "全部"
+agents = "Agent"
+terminals = "终端"
+
+[status]
+working = "工作中"
+blocked = "等待输入"
+done = "已完成"
+idle = "空闲"
+error = "出错"
+
+[pane]
+count = "{count} 个窗格"
+tab = "标签页 {tab}"
+terminal = "终端"
+none = "没有正在运行的 herdr-core 窗格"
+
+[space]
+tabs = "{count} 个标签页"
+none = "没有带存活终端的 herdr space"
+use = "使用 {path}"
+use_detail = "在这里新建 space"
+go = "前往 {path}"
+not_folder = "不是文件夹"
+not_folder_reason = "不是文件夹"
+drives = "驱动器"
+drive_not_ready = "未就绪"
+drive_not_ready_reason = "未就绪"
+
+[error]
+timed_out = "超时"
+no_hc = "找不到 hc。请把 HC_BIN 设为它的完整路径。"
+hc_ls_failed = "hc ls 失败：{err}"
+hc_ls_unreadable = "无法读取 hc ls 的输出。"
+drives_failed = "无法列出驱动器：{err}"
+cant_list = "Herdr：无法列出 {path}"
+no_hc_toast = "Herdr：找不到 hc"
+no_hc_hint = "请把 HC_BIN 设为它的完整路径。"
+no_id = "Herdr：无法为新标签页生成 id"
+hc_run_failed = "Herdr：hc run 失败"
+hc_run_unreadable = "Herdr：无法读取 hc run 的输出"
+cant_open_block = "Herdr：无法打开 block"
+not_installed = "这台主机上没有安装 Herdr Picker"
+not_installed_hint = "请在会话所在的主机上安装插件（tern plugin install）"
+bad_link = "Herdr：无效的链接"
+cant_open = "Herdr：无法打开 {address}"

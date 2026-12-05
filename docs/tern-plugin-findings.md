@@ -11,6 +11,13 @@ Rechecked against Tern 0.9.35 for 0.5.1 (2026-11-26); the 0.9.32 → 0.9.35 chan
 were `actions.outside` and settings `slot = "search"`, neither used here. Recheck these points after
 a Tern upgrade; any of them may change.
 
+Rechecked against Tern 0.9.43 for 0.5.8 (2026-12-05). The API changes since 0.9.36: `tern.i18n` and
+the manifest's `locales`, `default_locale` and `[l10n.<tag>]` (0.5.8 uses them, see
+[Internationalization](#internationalization)); a `locale` event; `fullscreen` on `[[blocks]]`; a
+`workplane` pane kind; `name_tab` and `color_tab` raise for an unknown tab. Nothing changed in how a
+block or a picker is placed: `How`, `BlockOpts`, `FloatOpts`, `cx:pick` and the `overlay` node are as
+described below.
+
 ## Command palette
 
 - A plugin can't add a category (a tab such as Hosts or Sessions) to the command palette.
@@ -315,17 +322,29 @@ each. Research notes:
 
 ## Internationalization
 
-Tern offers no i18n support for plugins:
+Tern 0.9.43 has plugin i18n (Tern's docs: reference/api-shared › Localization, reference/manifest ›
+Localization). Checked on macOS with 0.5.8, 2026-12-05, by logging lookups from both halves:
 
-- `tern.d.luau` has no locale, language or translation API.
-- `tern.runtime` holds only `os` and `jit`.
-- `cx.settings` and `settings.json` have no language setting.
-- `plugin.toml` has no localized fields.
-- Tern itself ships English only; the app bundle has no `.lproj` resources.
-
-A plugin that wants another language would have to read `LANG` through `tern.getenv`. That is
-unreliable: Windows rarely sets it, and Tern launched from the Dock or Start menu may not inherit
-it. This plugin uses English throughout.
+- `tern.i18n` works in both halves. Each VM loads `<tag>.toml` / `<tag>.json` from the package's
+  `locales/` on its own; no call is needed.
+- With macOS set to `zh-Hans-CN`, both halves report `locale()` = `zh-Hans` and
+  `fallback_chain()` = `zh-Hans, zh, en`. So `locales/zh.toml` covers it, and `args.locale =
+  "zh-TW"` also lands on `zh`.
+- `t(key, args)` takes ICU arguments (`{path}`) and plurals (`{count, plural, one {# pane} other
+  {# panes}}`); an argument's value with `{`, `}` or `'` comes out as given.
+- The manifest's `[l10n.<tag>]` translates `name`, `description` and block titles.
+- Tern's language is `"language"` in `settings.json` (`"en"`, `"zh"`, `"zh-Hans"`, `"zh-CN"` all
+  work; without it, the OS's). Tern doesn't watch the file: **Reload settings** applies it.
+- A table of labels built when the file loads keeps the language it had then. The host half looks
+  its messages up while rendering, and Tern rerenders blocks after a `locale` event. The window
+  half registers its commands again from a `locale` handler (`tern.command` with the same id
+  replaces the row; without `keys`, which would bind again). Checked in an isolated Tern
+  (`TERN_CONFIG_DIR`, `--control`, driven by `tern ctl`): switching zh-Hans → en and reloading
+  settings turned an open block and both palette rows English, and ⌘⇧H still worked.
+- The picker node's own texts built from `noun` are Tern's, in Tern's language: with `noun = "文件夹"`
+  a search with no match reads 没有与"zzz"匹配的文件夹.
+- A remote host has its own `language` (zoe-debian: `zh-Hans`), so the block, drawn there, should
+  follow the host's and the commands the client's. Not checked on screen.
 
 ## herdr-core output
 

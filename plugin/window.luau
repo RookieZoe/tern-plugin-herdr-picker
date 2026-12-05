@@ -13,6 +13,7 @@
 
 local KIND = "herdr-picker.herdr"
 local MAC = tern.runtime.os == "macos" or tern.runtime.os == "ios"
+local t = tern.i18n.t -- messages from locales/<lang>.toml
 
 -- Default keys per platform. On a Mac, ⌘⇧H and ⌘⌥H. Elsewhere `cmd` would be
 -- the Windows/Super key, and Tern's Linux/Windows preset already binds
@@ -39,32 +40,39 @@ local function open_block(cx: WindowCx, dir: Dir)
 		ok, pane = try("tab", { focus = true })
 	end
 	if not ok then
-		cx:toast("error", "Herdr: can't open the block", tostring(pane))
+		cx:toast("error", t("error.cant_open_block"), tostring(pane))
 	elseif not pane then
-		cx:toast("error", "Herdr Picker isn't installed on this host",
-			"Install the plugin where the session runs (tern plugin install)")
+		cx:toast("error", t("error.not_installed"), t("error.not_installed_hint"))
 	end
 end
 
-tern.command({
-	id = "open",
-	title = "Herdr: open below",
-	icon = "terminal",
-	keys = { KEYS.below },
-	run = function(cx)
-		open_block(cx, "down")
-	end,
-})
+-- The palette rows. Registered again when Tern's language changes, so their
+-- titles follow it; that time without keys, which would bind again.
+local function commands(keys: boolean)
+	tern.command({
+		id = "open",
+		title = t("command.open_below"),
+		icon = "terminal",
+		keys = if keys then { KEYS.below } else nil,
+		run = function(cx)
+			open_block(cx, "down")
+		end,
+	})
+	tern.command({
+		id = "open-right",
+		title = t("command.open_right"),
+		icon = "terminal",
+		keys = if keys then { KEYS.right } else nil,
+		run = function(cx)
+			open_block(cx, "right")
+		end,
+	})
+end
 
-tern.command({
-	id = "open-right",
-	title = "Herdr: open right",
-	icon = "terminal",
-	keys = { KEYS.right },
-	run = function(cx)
-		open_block(cx, "right")
-	end,
-})
+commands(true)
+tern.on("locale", function(_ev: LocaleEvent, _cx: WindowCx)
+	commands(false)
+end)
 
 -- Link route fallback ------------------------------------------------------
 
@@ -173,7 +181,7 @@ tern.route.link(function(link: LinkRequest, cx: WindowCx): RouteDecision?
 	local params = query_params(link.url)
 	local address = params.addr
 	if not address or not string.match(address, "^[%w%-_]+$") then
-		cx:toast("error", "Herdr: bad link", link.url)
+		cx:toast("error", t("error.bad_link"), link.url)
 		return { handled = true }
 	end
 	local target = herdr_block(cx, link.pane) or cx.session:focused() or link.pane
@@ -182,7 +190,7 @@ tern.route.link(function(link: LinkRequest, cx: WindowCx): RouteDecision?
 		cwd = if params.cwd and params.cwd ~= "" then params.cwd else nil,
 	})
 	if not pane then
-		cx:toast("error", "Herdr: could not open " .. address)
+		cx:toast("error", t("error.cant_open", { address = address }))
 	end
 	return { handled = true }
 end)

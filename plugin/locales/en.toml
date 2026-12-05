@@ -1,0 +1,84 @@
+# Herdr Picker's messages in English, the fallback for every other language.
+# Keys are looked up with tern.i18n.t (see host.luau and window.luau).
+
+[command]
+open_below = "Herdr: open below"
+open_right = "Herdr: open right"
+
+[home]
+pick = "Open a pane"
+pick_detail = "attach to a running herdr-core terminal"
+space = "New space"
+space_detail = "start a herdr space in a folder"
+tab = "New tab"
+tab_detail = "add a tab to a herdr space"
+
+[sheet]
+home_placeholder = "Herdr…"
+home_noun = "actions"
+pick_placeholder = "Find a herdr-core pane…"
+pick_noun = "panes"
+space_placeholder = "Filter folders, or type a path…"
+space_noun = "folders"
+space_title = "New space"
+tab_placeholder = "Add a tab to a herdr space…"
+tab_noun = "spaces"
+
+[action]
+choose = "Choose"
+open = "Open"
+add_tab = "Add tab"
+fold = "Fold"
+unfold = "Unfold"
+back = "Back"
+close = "Close"
+retry = "Retry"
+create_here = "Create here"
+
+[view]
+all = "All"
+agents = "Agents"
+terminals = "Terminals"
+
+[status]
+working = "working"
+blocked = "needs input"
+done = "done"
+idle = "idle"
+error = "error"
+
+[pane]
+count = "{count, plural, one {# pane} other {# panes}}"
+tab = "Tab {tab}"
+terminal = "terminal"
+none = "No running herdr-core panes"
+
+[space]
+tabs = "{count, plural, one {# tab} other {# tabs}}"
+none = "No herdr spaces with a live terminal"
+use = "Use {path}"
+use_detail = "start the new space here"
+go = "Go to {path}"
+not_folder = "not a folder"
+not_folder_reason = "Not a folder"
+drives = "Drives"
+drive_not_ready = "not ready"
+drive_not_ready_reason = "Not ready"
+
+[error]
+timed_out = "timed out"
+no_hc = "Can't find hc. Set HC_BIN to its full path."
+hc_ls_failed = "hc ls failed: {err}"
+hc_ls_unreadable = "Could not read hc ls output."
+drives_failed = "Could not list the drives: {err}"
+cant_list = "Herdr: can't list {path}"
+no_hc_toast = "Herdr: can't find hc"
+no_hc_hint = "Set HC_BIN to its full path."
+no_id = "Herdr: couldn't make an id for the new tab"
+hc_run_failed = "Herdr: hc run failed"
+hc_run_unreadable = "Herdr: could not read hc run output"
+cant_open_block = "Herdr: can't open the block"
+not_installed = "Herdr Picker isn't installed on this host"
+not_installed_hint = "Install the plugin where the session runs (tern plugin install)"
+bad_link = "Herdr: bad link"
+cant_open = "Herdr: could not open {address}"

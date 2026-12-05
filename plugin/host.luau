@@ -22,6 +22,12 @@ local TIMEOUT_MS = 8000
 local WINDOWS = tern.runtime.os == "windows"
 local HOME = tern.getenv("HOME") or tern.getenv("USERPROFILE") or ""
 
+-- Messages from locales/<lang>.toml, in the host's language. Called while
+-- rendering, so a language change shows on the next render.
+local function t(key: string, args: I18nArgs?): string
+	return tern.i18n.t(key, args)
+end
+
 -- Known programs, by command name (and the name an agent reports for itself
 -- in its status): whether it is an agent CLI, and the Tern icon its row shows
 -- (none: the plain sparkle). Only Tern's own icon names: the picker can't
@@ -83,11 +89,11 @@ known(false, "mi-database", { "psql", "mysql", "sqlite3", "redis-cli", "mongosh"
 known(false, "server", { "ssh", "mosh" })
 
 local STATUS: { [string]: { text: string, tone: string } } = {
-	working = { text = "working", tone = "info" },
-	blocked = { text = "needs input", tone = "warning" },
-	done = { text = "done", tone = "success" },
-	idle = { text = "idle", tone = "muted" },
-	error = { text = "error", tone = "error" },
+	working = { text = "status.working", tone = "info" },
+	blocked = { text = "status.blocked", tone = "warning" },
+	done = { text = "status.done", tone = "success" },
+	idle = { text = "status.idle", tone = "muted" },
+	error = { text = "status.error", tone = "error" },
 }
 
 -- `printf` marks the pane idle (OSC 7501) so closing the split doesn't ask
@@ -341,7 +347,7 @@ local function run(argv: { string }, stdin: string?, cb: (ok: boolean, out: stri
 		{ timeout_ms = TIMEOUT_MS, env = env, stdin = stdin },
 		function(r: ProcessResult)
 			if r.timed_out then
-				cb(false, "", "timed out")
+				cb(false, "", t("error.timed_out"))
 			elseif r.status ~= 0 then
 				local msg = if r.stderr ~= "" then r.stderr else r.stdout
 				cb(false, r.stdout, first_line(trim(msg)))
@@ -519,7 +525,7 @@ local function load_panes(s: State)
 	local hc = hc_bin()
 	if not hc then
 		s.loading = false
-		s.err = "Can't find hc. Set HC_BIN to its full path."
+		s.err = t("error.no_hc")
 		return
 	end
 	s.loading = true
@@ -542,7 +548,7 @@ local function load_panes(s: State)
 		local panes = parse_ls(ls_out)
 		s.loading = false
 		if not panes then
-			s.err = "Could not read hc ls output."
+			s.err = t("error.hc_ls_unreadable")
 		else
 			local extra = parse_list(spaces_out)
 			for _, p in panes do
@@ -564,7 +570,7 @@ local function load_panes(s: State)
 		if ok then
 			ls_out = out
 		else
-			failed = failed or ("hc ls failed: " .. err)
+			failed = failed or t("error.hc_ls_failed", { err = err })
 		end
 		done()
 	end)
@@ -585,7 +591,7 @@ end
 local function load_dir(s: State, dir: string)
 	local ok, names = pcall(tern.fs.list, dir)
 	if not ok then
-		s.cx:toast("error", "Herdr: can't list " .. short_path(dir), first_line(tostring(names)))
+		s.cx:toast("error", t("error.cant_list", { path = short_path(dir) }), first_line(tostring(names)))
 		return
 	end
 	local subdirs: { string } = {}
@@ -629,7 +635,7 @@ local function load_drives(s: State)
 		end
 		s.loading = false
 		if not ok then
-			s.err = "Could not list the drives: " .. err
+			s.err = t("error.drives_failed", { err = err })
 			s.cx:render()
 			return
 		end
@@ -764,7 +770,7 @@ end
 local function start_shell(s: State, dir: string, space: string?)
 	local hc = hc_bin()
 	if not hc then
-		s.cx:toast("error", "Herdr: can't find hc", "Set HC_BIN to its full path.")
+		s.cx:toast("error", t("error.no_hc_toast"), t("error.no_hc_hint"))
 		return
 	end
 	if s.busy then
@@ -774,7 +780,7 @@ local function start_shell(s: State, dir: string, space: string?)
 	random_hex(function(hex)
 		if not hex then
 			s.busy = false
-			s.cx:toast("error", "Herdr: couldn't make an id for the new tab")
+			s.cx:toast("error", t("error.no_id"))
 			s.cx:render()
 			return
 		end
@@ -789,13 +795,13 @@ local function start_shell(s: State, dir: string, space: string?)
 		}, nil, function(ok, out, err)
 			s.busy = false
 			if not ok then
-				s.cx:toast("error", "Herdr: hc run failed", err)
+				s.cx:toast("error", t("error.hc_run_failed"), err)
 				s.cx:render()
 				return
 			end
 			local okj, doc = pcall(tern.json.decode, out)
 			if not okj or type(doc) ~= "table" or type(doc.address) ~= "string" then
-				s.cx:toast("error", "Herdr: could not read hc run output")
+				s.cx:toast("error", t("error.hc_run_unreadable"))
 				s.cx:render()
 				return
 			end
@@ -807,19 +813,21 @@ end
 ---------------------------------------------------------------------------
 -- Rows of each mode
 
+-- Labels are message keys: home.<id> and home.<id>_detail.
 local HOME_ROWS = {
-	{ id = "pick", label = "Open a pane", detail = "attach to a running herdr-core terminal", icon = "terminal" },
-	{ id = "space", label = "New space", detail = "start a herdr space in a folder", icon = "folder" },
-	{ id = "tab", label = "New tab", detail = "add a tab to a herdr space", icon = "list" },
+	{ id = "pick", icon = "terminal" },
+	{ id = "space", icon = "folder" },
+	{ id = "tab", icon = "list" },
 }
 
 local function home_rows(s: State): { Row }
 	local out: { Row } = {}
 	for _, r in HOME_ROWS do
-		if matches(s.query, r.label, r.detail) then
+		local label, detail = t("home." .. r.id), t("home." .. r.id .. "_detail")
+		if matches(s.query, label, detail) then
 			table.insert(out, {
 				id = r.id,
-				item = { id = r.id, label = r.label, detail = r.detail, icon = r.icon, hits = hits(r.label, s.query) },
+				item = { id = r.id, label = label, detail = detail, icon = r.icon, hits = hits(label, s.query) },
 			})
 		end
 	end
@@ -831,7 +839,7 @@ local function in_view(s: State, p: Pane): boolean
 end
 
 local function pane_item(s: State, p: Pane, label: string, show_cwd: boolean): { [string]: any }
-	local bits = { if p.program ~= "" then p.program else "terminal" }
+	local bits = { if p.program ~= "" then p.program else t("pane.terminal") }
 	if show_cwd and p.cwd ~= "" then
 		table.insert(bits, short_path(p.cwd))
 	end
@@ -840,7 +848,7 @@ local function pane_item(s: State, p: Pane, label: string, show_cwd: boolean): {
 		id = p.address,
 		label = label,
 		detail = table.concat(bits, "  ·  "),
-		badges = if st then { { text = st.text, tone = st.tone } } else nil,
+		badges = if st then { { text = t(st.text), tone = st.tone } } else nil,
 		hits = hits(label, s.query),
 	}
 	-- A mark draws the program's initials if Tern lacks the icon.
@@ -901,7 +909,7 @@ local function pane_rows(s: State): { Row }
 					same_cwd = false
 				end
 			end
-			local bits = { #g.panes .. " panes" }
+			local bits = { t("pane.count", { count = #g.panes }) }
 			if same_cwd and cwd ~= "" then
 				table.insert(bits, short_path(cwd))
 			end
@@ -919,7 +927,7 @@ local function pane_rows(s: State): { Row }
 			})
 			if open then
 				for _, p in g.panes do
-					local item = pane_item(s, p, "Tab " .. p.tab, not same_cwd)
+					local item = pane_item(s, p, t("pane.tab", { tab = p.tab }), not same_cwd)
 					item.depth = 1
 					table.insert(out, { id = p.address, item = item })
 				end
@@ -963,10 +971,10 @@ local function space_rows(s: State): { Row }
 					item = {
 						id = "v:" .. d.root,
 						label = d.root,
-						detail = if d.ready then table.concat(bits, "  ·  ") else d.kind .. "  ·  not ready",
+						detail = if d.ready then table.concat(bits, "  ·  ") else d.kind .. "  ·  " .. t("space.drive_not_ready"),
 						icon = "folder",
 						hits = hits(d.root, q),
-						disabled = if d.ready then nil else "Not ready",
+						disabled = if d.ready then nil else t("space.drive_not_ready_reason"),
 					},
 				})
 			end
@@ -980,10 +988,10 @@ local function space_rows(s: State): { Row }
 			id = "@go",
 			item = {
 				id = "@go",
-				label = "Go to " .. q,
-				detail = if ok then "" else "not a folder",
+				label = t("space.go", { path = q }),
+				detail = if ok then "" else t("space.not_folder"),
 				icon = "folder",
-				disabled = if ok then nil else "Not a folder",
+				disabled = if ok then nil else t("space.not_folder_reason"),
 			},
 		})
 		return out
@@ -991,13 +999,13 @@ local function space_rows(s: State): { Row }
 	if q == "" then
 		table.insert(out, {
 			id = "@use",
-			item = { id = "@use", label = "Use " .. short_path(s.dir), detail = "start the new space here", icon = "terminal" },
+			item = { id = "@use", label = t("space.use", { path = short_path(s.dir) }), detail = t("space.use_detail"), icon = "terminal" },
 		})
 		local up = parent(s.dir)
 		if up then
 			table.insert(out, { id = "@up", item = { id = "@up", label = "..", detail = short_path(up), icon = "folder" } })
 		elseif is_drive_root(s.dir) then
-			table.insert(out, { id = "@drives", item = { id = "@drives", label = "..", detail = "Drives", icon = "folder" } })
+			table.insert(out, { id = "@drives", item = { id = "@drives", label = "..", detail = t("space.drives"), icon = "folder" } })
 		end
 	end
 	for _, name in s.subdirs do
@@ -1046,7 +1054,7 @@ local function tab_rows(s: State): { Row }
 	local out: { Row } = {}
 	for _, sp in spaces_of(s.panes) do
 		if matches(s.query, sp.name, sp.cwd) then
-			local bits = { if sp.tabs == 1 then "1 tab" else sp.tabs .. " tabs" }
+			local bits = { t("space.tabs", { count = sp.tabs }) }
 			if sp.cwd ~= "" then
 				table.insert(bits, short_path(sp.cwd))
 			end
@@ -1159,11 +1167,13 @@ end
 ---------------------------------------------------------------------------
 -- View
 
-local SHEET: { [string]: { placeholder: string, noun: string, icon: string, title: string?, primary: string } } = {
-	home = { placeholder = "Herdr…", noun = "actions", icon = "terminal", primary = "Choose" },
-	pick = { placeholder = "Find a herdr-core pane…", noun = "panes", icon = "terminal", primary = "Open" },
-	space = { placeholder = "Filter folders, or type a path…", noun = "folders", icon = "folder", title = "New space", primary = "Choose" },
-	tab = { placeholder = "Add a tab to a herdr space…", noun = "spaces", icon = "folder", primary = "Add tab" },
+-- Each mode's sheet. Text is message keys (sheet.<mode>_placeholder,
+-- sheet.<mode>_noun, `title`, `primary`), looked up when drawn.
+local SHEET: { [string]: { icon: string, title: string?, primary: string } } = {
+	home = { icon = "terminal", primary = "action.choose" },
+	pick = { icon = "terminal", primary = "action.open" },
+	space = { icon = "folder", title = "sheet.space_title", primary = "action.choose" },
+	tab = { icon = "folder", primary = "action.add_tab" },
 }
 
 local function count_panes(s: State, agents: boolean?): number
@@ -1182,7 +1192,8 @@ end
 local SMALL_ROWS = 28
 
 local function sheet(s: State): Node
-	local spec = SHEET[s.mode] or SHEET.home
+	local mode = if SHEET[s.mode] then s.mode else "home"
+	local spec = SHEET[mode]
 	local rows = rows_of(s)
 	if s.sel > #rows then
 		s.sel = math.max(1, #rows)
@@ -1204,9 +1215,9 @@ local function sheet(s: State): Node
 	end
 
 	local sel = rows[s.sel]
-	local primary = spec.primary
+	local primary = t(spec.primary)
 	if sel and sel.item.open ~= nil then
-		primary = if sel.item.open then "Fold" else "Unfold"
+		primary = t(if sel.item.open then "action.fold" else "action.unfold")
 	end
 	local props: { [string]: any } = {
 		key = "sheet-" .. s.mode,
@@ -1214,8 +1225,8 @@ local function sheet(s: State): Node
 		-- "screen" defaults to a preview pane; there is nothing to preview.
 		preview = "none",
 		icon = spec.icon,
-		placeholder = spec.placeholder,
-		noun = spec.noun,
+		placeholder = t("sheet." .. mode .. "_placeholder"),
+		noun = t("sheet." .. mode .. "_noun"),
 		query = s.query,
 		state = if s.err then "error" elseif s.loading then "loading" else "ready",
 		message = s.err,
@@ -1224,37 +1235,37 @@ local function sheet(s: State): Node
 		selected = if sel then sel.id else nil,
 		current = current,
 		actions = {
-			{ id = "close", label = if s.mode ~= "home" and s.entry == "home" then "Back" else "Close", keys = { "esc" } },
+			{ id = "close", label = t(if s.mode ~= "home" and s.entry == "home" then "action.back" else "action.close"), keys = { "esc" } },
 			{ id = "activate", label = primary, keys = { "enter" }, primary = true, disabled = (sel == nil) or nil },
 		},
 	}
 	if s.err then
-		table.insert(props.actions, 2, { id = "retry", label = "Retry" })
+		table.insert(props.actions, 2, { id = "retry", label = t("action.retry") })
 	end
 	if spec.title then
-		props.title = spec.title
-		props.subtitle = if s.drives then "Drives" else short_path(s.dir)
+		props.title = t(spec.title)
+		props.subtitle = if s.drives then t("space.drives") else short_path(s.dir)
 	end
 	if s.mode == "space" then
 		props.actions = {
-			{ id = "close", label = if s.entry == "home" then "Back" else "Close", keys = { "esc" } },
-			{ id = "create", label = "Create here", keys = { "cmd", "enter" }, disabled = (s.drives ~= nil) or nil },
-			{ id = "activate", label = spec.primary, keys = { "enter" }, primary = true, disabled = (sel == nil) or nil },
+			{ id = "close", label = t(if s.entry == "home" then "action.back" else "action.close"), keys = { "esc" } },
+			{ id = "create", label = t("action.create_here"), keys = { "cmd", "enter" }, disabled = (s.drives ~= nil) or nil },
+			{ id = "activate", label = primary, keys = { "enter" }, primary = true, disabled = (sel == nil) or nil },
 		}
 	elseif s.mode == "pick" then
 		props.tabs = {
-			{ id = "all", label = "All", count = count_panes(s, nil) },
-			{ id = "agents", label = "Agents", count = count_panes(s, true) },
-			{ id = "terminals", label = "Terminals", count = count_panes(s, false) },
+			{ id = "all", label = t("view.all"), count = count_panes(s, nil) },
+			{ id = "agents", label = t("view.agents"), count = count_panes(s, true) },
+			{ id = "terminals", label = t("view.terminals"), count = count_panes(s, false) },
 		}
 		props.tab = s.view
 		props.layout = "tree"
 	end
 	if s.mode == "tab" and not s.loading and not s.err and #s.panes > 0 and #rows == 0 and s.query == "" then
-		props.empty = "No herdr spaces with a live terminal"
+		props.empty = t("space.none")
 	end
 	if s.mode == "pick" and not s.loading and not s.err and #s.panes == 0 then
-		props.empty = "No running herdr-core panes"
+		props.empty = t("pane.none")
 	end
 	return tern.ui.node("picker", props)
 end

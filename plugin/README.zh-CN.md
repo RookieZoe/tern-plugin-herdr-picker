@@ -124,6 +124,22 @@ herdr-core 也必须在主机上运行：block 只能看到会话所属主机上
 iCloud 云盘或隔空投送传过去）。如果没有出现，彻底关闭 Tern 再重新打开。在主机上运行 `tern plugin install … --force`
 不会更新手机上的那份：要更新，就用新版本的文件夹替换手机上的。
 
+### 语言
+
+block、两个命令和各种提示都跟随 Tern 的语言：英文，或 Tern 以中文运行时的简体中文（任何 `zh` 语言标签，繁体中文也算在内）。
+没有翻译的文字显示英文。
+
+本文用英文界面名称；中文界面里对应显示为：
+
+| 英文 | 中文 |
+|---|---|
+| Herdr: open below / open right | Herdr：在下方打开 / 在右侧打开 |
+| Open a pane / New space / New tab | 打开窗格 / 新建 space / 新建标签页 |
+| All / Agents / Terminals | 全部 / Agent / 终端 |
+| working / needs input / done / idle | 工作中 / 等待输入 / 已完成 / 空闲 |
+| Use … / Create here | 使用 … / 在此新建 |
+| Close / Back / Open / Choose / Add tab | 关闭 / 返回 / 打开 / 选择 / 加标签页 |
+
 ## 环境要求
 
 - 支持插件的 Tern

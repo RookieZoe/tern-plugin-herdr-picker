@@ -142,6 +142,12 @@ AirDrop, if you unzipped it elsewhere). If it doesn't show up, kill Tern and ope
 `tern plugin install … --force` on the host doesn't update the phone's copy: to update it, replace
 the folder on the phone with the newer release's.
 
+### Language
+
+The block, the commands and their messages follow Tern's language: English, or Simplified Chinese
+when Tern runs in Chinese (any `zh` language tag, Traditional Chinese included). Anything not
+translated shows in English.
+
 ## Requirements
 
 - Tern with plugin support
