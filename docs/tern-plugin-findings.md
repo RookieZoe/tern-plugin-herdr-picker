@@ -99,7 +99,10 @@ Checked on macOS with Tern 0.9.35, 2026-11-25/26, first with a throwaway probe p
     that pane from the host half, since a remote host numbers the window's panes its own way, so
     its link hands the id back and the window's link route splits it (`side=right|down`, the last
     step's ↵ or ⇧↵), focuses the new pane, and again after 150 ms, as the glimpse closing hands the
-    focus back to the pane it opened over. Checked in an isolated Tern 0.9.43, 2026-12-06.
+    focus back to the pane it opened over. Checked in an isolated Tern 0.9.43, 2026-12-06, and
+    from the Mac in a remote session on Debian (both 0.9.43): the link carried the Mac window's pane
+    id (`beside=4521206929686530`) through the host and back intact, ⇧↵ arrived as `side=down`,
+    and the next open went beside the new pane, which had the focus.
   - `"over"` takes the focused pane's slot and parks that pane until the block closes. A parked pane
     is in no tab, so `tern split <parked pane>` fails (`no block is called …`). Split the block
     itself instead.
