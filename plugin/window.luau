@@ -1,44 +1,32 @@
 --!strict
--- Herdr Picker, window half: commands that open the host half's block
--- (`herdr-picker.herdr`, see host.luau) in a split of the focused pane, and
--- the `tern-herdr-picker:` link route the block falls back to when the `tern`
--- CLI can't open its pane.
+-- Herdr Picker, window half: the command that opens the host half's block
+-- (`herdr-picker.herdr`, see host.luau) as a glimpse over the tab, and the
+-- `tern-herdr-picker:` link route that opens the pane it ends with.
 --
---   Herdr: open below     (⌘⇧H; Ctrl+Alt+H on Linux and Windows)
---   Herdr: open right     (⌘⌥H; Ctrl+Alt+Shift+H on Linux and Windows)
+--   Herdr: open     (⌘⇧H; Ctrl+Alt+H on Linux and Windows)
 --
 -- The block offers open a pane / new space / new tab; the pane it ends with
--- takes the block's place. Users rebind these in settings.json `keybinds`
--- (plugin.herdr-picker.<id>).
+-- opens beside the pane that had the focus, on its right (Enter) or below it
+-- (Shift+Enter). Users rebind the key in settings.json `keybinds`
+-- (plugin.herdr-picker.open).
 
 local KIND = "herdr-picker.herdr"
 local MAC = tern.runtime.os == "macos" or tern.runtime.os == "ios"
 local t = tern.i18n.t -- messages from locales/<lang>.toml
 
--- Default keys per platform. On a Mac, ⌘⇧H and ⌘⌥H. Elsewhere `cmd` would be
--- the Windows/Super key, and Tern's Linux/Windows preset already binds
--- Ctrl+Shift+H (a plugin key the preset binds is dropped), so Ctrl+Alt+H and
--- Ctrl+Alt+Shift+H, both free there.
-local KEYS = if MAC
-	then { below = "cmd+shift+h", right = "cmd+alt+h" }
-	else { below = "ctrl+alt+h", right = "ctrl+alt+shift+h" }
+-- The default key per platform. On a Mac, ⌘⇧H. Elsewhere `cmd` would be the
+-- Windows/Super key, and Tern's Linux/Windows preset already binds
+-- Ctrl+Shift+H (a plugin key the preset binds is dropped), so Ctrl+Alt+H,
+-- free there.
+local KEY = if MAC then "cmd+shift+h" else "ctrl+alt+h"
 
--- Beside the focused pane; with no pane to open beside (an empty session,
--- e.g. a remote host's with no blocks yet), as a tab of its own, where
--- `beside` would raise "no focused pane to open beside".
-local function open_block(cx: WindowCx, dir: Dir)
-	local function try(how: How, opts: BlockOpts): (boolean, any)
-		return pcall(function()
-			return cx:new_block(KIND, { "mode=home" }, how, opts)
-		end)
-	end
-	local ok, pane = false, nil
-	if cx.session:focused() then
-		ok, pane = try("beside", { dir = dir, focus = true })
-	end
-	if not ok then
-		ok, pane = try("tab", { focus = true })
-	end
+-- With no pane to open beside (an empty session, e.g. a remote host's with
+-- no blocks yet), or when the glimpse can't open: in a tab of its own, which
+-- the pane it ends with replaces.
+local function open_tab(cx: WindowCx)
+	local ok, pane = pcall(function()
+		return cx:new_block(KIND, { "mode=home" }, "tab", { focus = true })
+	end)
 	if not ok then
 		cx:toast("error", t("error.cant_open_block"), tostring(pane))
 	elseif not pane then
@@ -46,32 +34,42 @@ local function open_block(cx: WindowCx, dir: Dir)
 	end
 end
 
--- The palette rows. Registered again when Tern's language changes, so their
--- titles follow it; that time without keys, which would bind again.
-local function commands(keys: boolean)
+-- The block floats over the whole tab ("glimpse"); the pane it ends with
+-- opens beside the pane that had the focus. That pane's id is this window's,
+-- which a remote host numbers differently, so the block hands it back in its
+-- link (`beside=`) and the link route below splits it.
+local function open(cx: WindowCx)
+	local focused = cx.session:focused()
+	if not focused then
+		open_tab(cx)
+		return
+	end
+	local args = { "mode=home", "beside=" .. tostring(focused) }
+	local ok, pane = pcall(function()
+		return cx:new_block(KIND, args, "glimpse", { focus = true })
+	end)
+	if not ok then
+		open_tab(cx)
+	elseif not pane then
+		cx:toast("error", t("error.not_installed"), t("error.not_installed_hint"))
+	end
+end
+
+-- The palette row. Registered again when Tern's language changes, so its
+-- title follows it; that time without keys, which would bind again.
+local function command(keys: boolean)
 	tern.command({
 		id = "open",
-		title = t("command.open_below"),
+		title = t("command.open"),
 		icon = "terminal",
-		keys = if keys then { KEYS.below } else nil,
-		run = function(cx)
-			open_block(cx, "down")
-		end,
-	})
-	tern.command({
-		id = "open-right",
-		title = t("command.open_right"),
-		icon = "terminal",
-		keys = if keys then { KEYS.right } else nil,
-		run = function(cx)
-			open_block(cx, "right")
-		end,
+		keys = if keys then { KEY } else nil,
+		run = open,
 	})
 end
 
-commands(true)
+command(true)
 tern.on("locale", function(_ev: LocaleEvent, _cx: WindowCx)
-	commands(false)
+	command(false)
 end)
 
 -- Link route fallback ------------------------------------------------------
@@ -121,13 +119,20 @@ end
 -- `hc attach <address>` as the host's shell runs it. The command runs on the
 -- session's host, which in a remote session isn't this machine, so the host's
 -- own `hc` path (from the link) wins over the one found here.
+local IDLE_ATTACH = [[printf '\033]7501;state=idle\007'; exec "$0" attach "$1"]]
+
 local function attach_command(address: string, from_host: string?): string
 	local bin = from_host or hc_bin()
 	local windows_path = string.match(bin, "^%a:[\\/]") ~= nil
 		or (from_host == nil and tern.runtime.os == "windows")
+	if not windows_path then
+		-- As the host half's splits run it: mark the pane idle first, so
+		-- closing it doesn't ask to end hc (host.luau IDLE_ATTACH).
+		return "/bin/sh -c " .. quote(IDLE_ATTACH) .. " " .. quote(bin) .. " " .. address
+	end
+	-- A quoted program name is not callable in PowerShell without `&`.
 	if from_host or string.find(bin, "%s") then
-		-- A quoted program name is not callable in PowerShell without `&`.
-		bin = if windows_path then "& " .. quote(bin) else quote(bin)
+		bin = "& " .. quote(bin)
 	end
 	return bin .. " attach " .. address
 end
@@ -184,13 +189,33 @@ tern.route.link(function(link: LinkRequest, cx: WindowCx): RouteDecision?
 		cx:toast("error", t("error.bad_link"), link.url)
 		return { handled = true }
 	end
-	local target = herdr_block(cx, link.pane) or cx.session:focused() or link.pane
-	local pane = cx.layout:split(target :: number, "right", {
+	-- A glimpse block names the pane to open beside (this window's id); a
+	-- block in a split is replaced, by splitting it before it closes.
+	local beside = tonumber(params.beside or "")
+	local info = if beside then cx.session:pane(beside) else nil
+	local target, side: Dir = nil, "right"
+	if beside and info and not info.parked then
+		target = beside
+		side = if params.side == "down" then "down" else "right"
+	else
+		target = herdr_block(cx, link.pane) or cx.session:focused() or link.pane
+	end
+	local pane = cx.layout:split(target :: number, side, {
 		command = attach_command(address, host_hc(params.hc)),
 		cwd = if params.cwd and params.cwd ~= "" then params.cwd else nil,
 	})
 	if not pane then
 		cx:toast("error", t("error.cant_open", { address = address }))
+	elseif info then
+		-- The glimpse closing may hand the focus back to `beside`.
+		cx.layout:focus(pane)
+		tern.timer(150, function(c: WindowCx?)
+			if c then
+				pcall(function()
+					c.layout:focus(pane)
+				end)
+			end
+		end)
 	end
 	return { handled = true }
 end)

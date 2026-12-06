@@ -10,9 +10,12 @@
 --   space  a folder browser; starts a shell there as a new herdr space
 --   tab    the herdr spaces with a live terminal; adds a tab to one
 --
--- The block opens the chosen pane by splitting itself and then closing, so
--- the pane takes the block's place. `target=<pane>` splits that pane
--- instead (for a block shown in no split, such as a glimpse).
+-- Opened as a glimpse over the tab (`beside=<pane> `, see window.luau), the
+-- block ends by closing and having the window split that pane: Enter opens
+-- the new pane on its right, Shift+Enter below it. Opened in a pane of its
+-- own (a tab, when there was no pane to open beside), the block splits
+-- itself and closes, so the new pane takes its place; `target=<pane>` splits
+-- that pane instead.
 --
 -- Splits open through the `tern` CLI (`tern split … -- hc attach <addr>`);
 -- when that CLI can't be found or fails, through the window half's
@@ -145,6 +148,10 @@ type State = {
 	subdirs: { string },
 	drives: { Drive }?, -- space, Windows: the drive list is showing instead of `dir`
 	target: string,
+	-- A window's own pane id (`beside=`): the window splits that pane, on side
+	-- `side`, through the link route. Only the window can name its panes.
+	beside: string?,
+	side: string,
 	attached: { [string]: number }, -- address → the Tern block running `hc attach` on it
 	collapsed: { [string]: boolean }, -- pick: space groups folded shut
 	busy: boolean,
@@ -687,6 +694,9 @@ local function open_by_link(s: State, address: string, cwd: string)
 	if hc then
 		url ..= "&hc=" .. urlencode(hc)
 	end
+	if s.beside then
+		url ..= "&beside=" .. s.beside .. "&side=" .. s.side
+	end
 	log("open by link", url)
 	s.cx:open(url)
 	s.cx:exit(0)
@@ -759,7 +769,11 @@ local function open_pane(s: State, address: string, cwd: string)
 			end, tostring(existing))
 			return
 		end
-		split_attach(s, tern_exe :: string, hc :: string, address, cwd)
+		if s.beside then
+			open_by_link(s, address, cwd)
+		else
+			split_attach(s, tern_exe :: string, hc :: string, address, cwd)
+		end
 	end)
 end
 
@@ -1191,6 +1205,18 @@ end
 -- sheet fills the block instead ("screen").
 local SMALL_ROWS = 28
 
+-- Whether activating `sel` ends with a pane: a pane (not a space group), a
+-- space to add a tab to, or the folder's Use row.
+local function opens_pane(s: State, sel: Row?): boolean
+	if not sel then
+		return false
+	end
+	if s.mode == "pick" then
+		return sel.item.open == nil
+	end
+	return s.mode == "tab" or (s.mode == "space" and sel.id == "@use")
+end
+
 local function sheet(s: State): Node
 	local mode = if SHEET[s.mode] then s.mode else "home"
 	local spec = SHEET[mode]
@@ -1261,6 +1287,14 @@ local function sheet(s: State): Node
 		props.tab = s.view
 		props.layout = "tree"
 	end
+	-- In a glimpse, the row that opens a pane offers both sides: Enter for
+	-- the right, Shift+Enter below (the last two, in place of the primary).
+	-- The sheet draws no keys on its buttons, so the labels carry them.
+	if s.beside and opens_pane(s, sel) then
+		local acts = props.actions
+		acts[#acts] = { id = "activate_down", label = t("action.open_below") .. "  ⇧↵", keys = { "shift", "enter" } }
+		table.insert(acts, { id = "activate", label = t("action.open_right") .. "  ↵", keys = { "enter" }, primary = true })
+	end
 	if s.mode == "tab" and not s.loading and not s.err and #s.panes > 0 and #rows == 0 and s.query == "" then
 		props.empty = t("space.none")
 	end
@@ -1289,6 +1323,7 @@ tern.block.define("herdr", {
 			dir = cx.cwd or HOME,
 			subdirs = {},
 			target = tostring(cx.pane),
+			side = "right",
 			attached = {},
 			collapsed = {},
 			busy = false,
@@ -1301,6 +1336,10 @@ tern.block.define("herdr", {
 				mode = v
 			elseif k == "target" and v and string.match(v, "^%d+$") then
 				s.target = v
+			elseif k == "beside" and v and string.match(v, "^%d+$") then
+				s.beside = v
+			elseif k == "side" and (v == "right" or v == "down") then
+				s.side = v
 			end
 		end
 		if s.dir == "" or not is_dir(s.dir) then
@@ -1357,6 +1396,8 @@ tern.block.define("herdr", {
 				s.sel = 1
 			end
 		elseif name == "enter" then
+			-- The new pane's side, for a glimpse: Shift for below.
+			s.side = if key.shift then "down" else "right"
 			if s.mode == "space" and (key.meta or key.ctrl) then
 				if not s.drives then
 					start_shell(s, s.dir, nil)
@@ -1381,14 +1422,18 @@ tern.block.define("herdr", {
 				end
 			end
 		elseif ev.ev == "activate" and type(ev.item) == "string" then
+			s.side = "right"
 			activate(s, ev.item)
 		elseif ev.ev == "action" then
 			local act = ev.act
 			if act == "close" then
 				back(s)
-			elseif act == "activate" then
+			elseif act == "activate" or act == "activate_down" then
+				s.side = if act == "activate_down" then "down" else "right"
 				activate(s, selected_id(s))
 			elseif act == "create" and s.mode == "space" and not s.drives then
+				s.side = "right"
+
 				start_shell(s, s.dir, nil)
 			elseif act == "tab" and type(ev.value) == "string" then
 				s.view = ev.value

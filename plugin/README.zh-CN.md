@@ -7,22 +7,23 @@ herdr space，或者给某个 space 加一个标签页，然后在 Tern 的 bloc
 
 ## 用法
 
-按 **⌘⇧H** 在当前窗格下方打开 Herdr block，按 **⌘⌥H** 在右侧打开（Linux 和 Windows 上是
-**Ctrl+Alt+H** 和 **Ctrl+Alt+Shift+H**），也可以在命令面板里运行这两个命令。会话里还没有任何 block 时，
-两个键都会在单独的标签页里打开它。block 提供 **Open a pane**、**New space** 和 **New tab** 三项；每一项都在同一个
-block 里继续，Esc 返回上一步，在第一步时则关闭 block。block 较矮时，选单会铺满整个 block，而不是像命令面板那样浮在中间。
+按 **⌘⇧H**（Linux 和 Windows 上是 **Ctrl+Alt+H**），或在命令面板里运行 **Herdr: open**：Herdr block
+会以卡片形式浮在整个标签页上方。它提供 **Open a pane**、**New space** 和 **New tab** 三项；每一项都在同一张卡片里继续，
+Esc 返回上一步，在第一步时则关闭卡片，点击卡片外面也会关闭。
+
+最后一步决定新窗格开在哪里，位置以你原来所在的窗格为准：↵（**Open right**）开在它右侧，⇧↵（**Open below**）开在它下方。
+会话里还没有任何 block 时，这个键改为在单独的标签页里打开 block，最后得到的窗格会取代 block 的位置。
 
 | 命令 | macOS | Linux、Windows | Action 名 |
 |---|---|---|---|
-| **Herdr: open below** | ⌘⇧H | Ctrl+Alt+H | `plugin.herdr-picker.open` |
-| **Herdr: open right** | ⌘⌥H | Ctrl+Alt+Shift+H | `plugin.herdr-picker.open-right` |
+| **Herdr: open** | ⌘⇧H | Ctrl+Alt+H | `plugin.herdr-picker.open` |
 
 Linux 和 Windows 上不用 Ctrl+Shift+H，因为 Tern 自己的快捷键已经占用了它。
 
-要改快捷键，在 Tern 的 `settings.json` 的 `keybinds` 里映射对应的 action 名；给一个空列表
-（`"cmd+shift+h": []`）即可关掉这个键。
+要改快捷键，在 Tern 的 `settings.json` 的 `keybinds` 里映射这个 action 名；给一个空列表
+（`"cmd+shift+h": []`）即可关掉它。0.5.8 之前有下方、右侧两条命令；绑到 `plugin.herdr-picker.open-right` 的快捷键现在不再起作用。
 
-最后得到的窗格运行 `hc attach <address>`，并取代 block 的位置。关闭它不会询问是否结束 `hc`，而且只是断开连接：
+最后得到的窗格运行 `hc attach <address>`。关闭它不会询问是否结束 `hc`，而且只是断开连接：
 herdr-core 里的终端会继续运行。
 
 ### Open a pane
@@ -70,13 +71,13 @@ Filter folders, or type a path…
 ```
 
 在文件夹上按 ↵ 进入，（没输入内容时）按 Backspace 返回上一级，**Use …** 或 **Create here**（⌘↵）在当前位置新建
-space。输入文字可过滤文件夹，输入以 `/` 或 `~` 开头的路径可直接跳过去（Windows 上还可以是 `D:\…`，或只输
+space（按 ⇧↵ 或 ⌘⇧↵ 则开在下方）。输入文字可过滤文件夹，输入以 `/` 或 `~` 开头的路径可直接跳过去（Windows 上还可以是 `D:\…`，或只输
 `D:`）。以 `.` 开头的文件夹不会列出，需要直接输入路径。
 
 在 Windows 主机上，在盘符根目录（`C:\`）选 **..** 会列出所有驱动器及其卷标；在驱动器上按 ↵ 进入它的根目录，
 Esc 或 Backspace 回到原来的文件夹。未就绪的驱动器（比如空的读卡器）会显示，但不能选。
 
-插件通过 `hc` 在该文件夹里启动一个 shell，并在 block 的位置打开它。Herdr app 会把它显示为一个以该文件夹或仓库命名的新
+插件通过 `hc` 在该文件夹里启动一个 shell 并打开它。Herdr app 会把它显示为一个以该文件夹或仓库命名的新
 space，但不会切换当前显示的 space。要在那里运行 agent，就在新 shell 里启动它。
 
 ### New tab
@@ -90,7 +91,7 @@ Add a tab to a herdr space…
   ▸  api               1 tab  ·  ~/Codes/api
 ```
 
-插件在该 space 第一个窗格的目录里启动一个 shell，并在 block 的位置打开它。Herdr app 会把它显示为该 space 的下一个标签页
+插件在该 space 第一个窗格的目录里启动一个 shell 并打开它。Herdr app 会把它显示为该 space 的下一个标签页
 （`my-app / 3`）。所有窗格都已结束的 space 不会列出。
 
 ### 远程主机和手机
@@ -118,7 +119,7 @@ herdr-core 也必须在主机上运行：block 只能看到会话所属主机上
 其余操作都可以点按：各行、**All**、**Agents** 和 **Terminals** 标签、**Create here** 以及 **..**。选单的 **Done**
 按钮（或把选单往下拖）返回上一步，在第一步时则关闭 block。在 iPhone 上点一下一行就相当于按 ↵；在 iPad 上第一下选中，第二下才生效。
 
-在手机上也装一份插件是可选的，只在用外接键盘、想要 **⌘⇧H** 和 **⌘⌥H** 时才值得。从
+在手机上也装一份插件是可选的，只在用外接键盘、想要 **⌘⇧H** 时才值得。从
 [Releases](https://github.com/RookieZoe/tern-plugin-herdr-picker/releases) 下载 `herdr-picker-<version>.zip`，
 解压，把 `herdr-picker` 文件夹放进 文件 › 我的 iPhone（或 iPad）› Tern › Plugins（如果是在别处解压的，可以通过
 iCloud 云盘或隔空投送传过去）。如果没有出现，彻底关闭 Tern 再重新打开。在主机上运行 `tern plugin install … --force`
@@ -133,7 +134,8 @@ block、两个命令和各种提示都跟随 Tern 的语言：英文，或 Tern 
 
 | 英文 | 中文 |
 |---|---|
-| Herdr: open below / open right | Herdr：在下方打开 / 在右侧打开 |
+| Herdr: open | Herdr：打开 |
+| Open right / Open below | 在右侧打开 / 在下方打开 |
 | Open a pane / New space / New tab | 打开窗格 / 新建 space / 新建标签页 |
 | All / Agents / Terminals | 全部 / Agent / 终端 |
 | working / needs input / done / idle | 工作中 / 等待输入 / 已完成 / 空闲 |

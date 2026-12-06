@@ -2,8 +2,7 @@
 # Keys are looked up with tern.i18n.t (see host.luau and window.luau).
 
 [command]
-open_below = "Herdr: open below"
-open_right = "Herdr: open right"
+open = "Herdr: open"
 
 [home]
 pick = "Open a pane"
@@ -27,6 +26,8 @@ tab_noun = "spaces"
 [action]
 choose = "Choose"
 open = "Open"
+open_right = "Open right"
+open_below = "Open below"
 add_tab = "Add tab"
 fold = "Fold"
 unfold = "Unfold"

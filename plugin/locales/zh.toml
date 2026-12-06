@@ -1,8 +1,7 @@
 # Herdr Picker 的中文文案（简体）。键与 en.toml 一一对应；缺的键回退到英文。
 
 [command]
-open_below = "Herdr：在下方打开"
-open_right = "Herdr：在右侧打开"
+open = "Herdr：打开"
 
 [home]
 pick = "打开窗格"
@@ -26,6 +25,8 @@ tab_noun = "space"
 [action]
 choose = "选择"
 open = "打开"
+open_right = "在右侧打开"
+open_below = "在下方打开"
 add_tab = "加标签页"
 fold = "折叠"
 unfold = "展开"

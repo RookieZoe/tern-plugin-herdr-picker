@@ -87,12 +87,19 @@ Checked on macOS with Tern 0.9.35, 2026-11-25/26, first with a throwaway probe p
 
 - `cx:new_block(kind, args, how, opts)` placements (`How`):
   - `"beside"` with `opts.dir = "down"` or `"right"` splits the focused pane and focuses the block.
-    0.5.1 opens the Herdr block this way (⌘⇧H below, ⌘⌥H right).
-  - `"glimpse"` floats the block over the whole tab, in no split, until a click outside it. It
-    doesn't take the keyboard even with `{ focus = true }`: keys keep going to the pane under it
-    until `cx.layout:focus(pane)` runs (the probe called it at once and again from a 100 ms
-    `tern.timer`). Tern draws its own frame around it (a title bar with Keep beside / Keep in a new
-    tab, and a hint along the bottom), which a plugin can't remove.
+    0.5.1 to 0.5.7 opened the Herdr block this way (⌘⇧H below, ⌘⌥H right).
+  - `"glimpse"` floats the block over the whole tab, in no split, until a click outside it or Esc
+    (the block's `key` sees Esc first; only a block's own `cx:exit` closes it then). On 0.9.35 it
+    didn't take the keyboard even with `{ focus = true }`: keys kept going to the pane under it
+    until `cx.layout:focus(pane)` ran. On 0.9.43 `{ focus = true }` is enough. Tern draws its own
+    frame around it (a title bar with picture-in-picture, keep beside, keep in a new tab and close,
+    and the hint "click outside the card or press esc to close · drag the title bar to keep" along
+    the bottom), which a plugin can't remove, and sizes the card itself (about 90% of the tab).
+    0.5.8 opens the Herdr block this way (⌘⇧H), with `beside=<focused pane>`: the block can't split
+    that pane from the host half, since a remote host numbers the window's panes its own way, so
+    its link hands the id back and the window's link route splits it (`side=right|down`, the last
+    step's ↵ or ⇧↵), focuses the new pane, and again after 150 ms, as the glimpse closing hands the
+    focus back to the pane it opened over. Checked in an isolated Tern 0.9.43, 2026-12-06.
   - `"over"` takes the focused pane's slot and parks that pane until the block closes. A parked pane
     is in no tab, so `tern split <parked pane>` fails (`no block is called …`). Split the block
     itself instead.
@@ -116,6 +123,8 @@ Checked on macOS with Tern 0.9.35, 2026-11-25/26, first with a throwaway probe p
 - Closing a block whose program is running asks "Close block? … is running" unless the program has
   reported itself idle with OSC 7501: the plugin starts
   `/bin/sh -c "printf '\033]7501;state=idle\007'; exec \"$0\" attach \"$1\"" <hc> <addr>`.
+  Since 0.5.8 the window's link route runs the same line for a POSIX host (a Windows host's
+  `hc attach` from the link route still isn't marked idle).
 - Windows (Tern 0.9.35, checked 2026-11-26 on a Windows desktop, issue #12): Tern runs a split's argv through the user's
   shell too, `powershell.exe -c "<line>"`, and builds that line by PowerShell-quoting each element:
   plain words stay bare, anything else (a space, or even `+`, `@`, `;`, `(`, `'`) goes in single

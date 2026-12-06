@@ -7,25 +7,27 @@ new herdr space, or add a tab to one, and open it in a Tern block.
 
 ## Usage
 
-Press **⌘⇧H** to open the Herdr block below the pane you're in, or **⌘⌥H** to open it on its right
-(**Ctrl+Alt+H** and **Ctrl+Alt+Shift+H** on Linux and Windows), or run either command from the
-palette. In a session with no blocks yet, either key opens it in a tab of its own. The block offers
-**Open a pane**, **New space** and **New tab**; each goes on in the same block, and Esc goes back a
-step, or closes the block from the first one. In a short block the sheet fills the block instead of
-floating in it like the palette.
+Press **⌘⇧H** (**Ctrl+Alt+H** on Linux and Windows), or run **Herdr: open** from the palette: the
+Herdr block opens as a card over the whole tab. It offers **Open a pane**, **New space** and **New
+tab**; each goes on in the same card, and Esc goes back a step, or closes the card from the first
+one, as a click outside it does.
+
+The last step chooses where the new pane goes, beside the pane you were in: ↵ (**Open right**) on its
+right, ⇧↵ (**Open below**) below it. In a session with no blocks yet, the key opens the block in a
+tab of its own instead, and the pane you end up with takes the block's place.
 
 | Command | macOS | Linux, Windows | Action name |
 |---|---|---|---|
-| **Herdr: open below** | ⌘⇧H | Ctrl+Alt+H | `plugin.herdr-picker.open` |
-| **Herdr: open right** | ⌘⌥H | Ctrl+Alt+Shift+H | `plugin.herdr-picker.open-right` |
+| **Herdr: open** | ⌘⇧H | Ctrl+Alt+H | `plugin.herdr-picker.open` |
 
 Linux and Windows don't get Ctrl+Shift+H because Tern's own keys already use it there.
 
-To change a key, map its action name in the `keybinds` of Tern's `settings.json`; an empty list
-(`"cmd+shift+h": []`) turns a key off.
+To change the key, map the action name in the `keybinds` of Tern's `settings.json`; an empty list
+(`"cmd+shift+h": []`) turns it off. Before 0.5.8 there were two commands, below and right; a
+binding to `plugin.herdr-picker.open-right` no longer does anything.
 
-The pane you end up with, running `hc attach <address>`, takes the block's place. Closing it doesn't
-ask whether to end `hc`, and only detaches: the herdr-core terminal keeps running.
+The pane you end up with runs `hc attach <address>`. Closing it doesn't ask whether to end `hc`, and
+only detaches: the herdr-core terminal keeps running.
 
 ### Open a pane
 
@@ -74,7 +76,7 @@ Filter folders, or type a path…
 ```
 
 ↵ on a folder goes into it, Backspace (with nothing typed) goes up, and **Use …** or **Create here**
-(⌘↵) starts the space there. Type to filter the folders, or type a path starting with `/` or `~` to
+(⌘↵) starts the space there (⇧↵ or ⌘⇧↵ to open it below). Type to filter the folders, or type a path starting with `/` or `~` to
 jump to it (on Windows also `D:\…`, or just `D:`). Folders starting with `.` aren't listed; type
 their path instead.
 
@@ -82,7 +84,7 @@ On a Windows host, **..** at a drive's root (`C:\`) lists the drives, with each 
 drive goes to its root, and Esc or Backspace goes back to the folder you came from. A drive that
 isn't ready, such as an empty card reader, is shown but can't be picked.
 
-The plugin starts a shell in that folder through `hc` and opens it in the block's place. The Herdr app shows
+The plugin starts a shell in that folder through `hc` and opens it. The Herdr app shows
 it as a new space named after the folder or repo, without switching the space it's showing. To run
 an agent there, start it in the new shell.
 
@@ -98,7 +100,7 @@ Add a tab to a herdr space…
   ▸  api               1 tab  ·  ~/Codes/api
 ```
 
-The plugin starts a shell in the space's first pane's directory and opens it in the block's place. The Herdr
+The plugin starts a shell in the space's first pane's directory and opens it. The Herdr
 app shows it as the space's next tab (`my-app / 3`). A space whose panes have all finished isn't
 listed.
 
@@ -135,7 +137,7 @@ down) goes back a step, or closes the block from the first one. On iPhone one ta
 ↵ does; on iPad the first tap selects it and a second acts on it.
 
 Installing the plugin on the phone as well is optional, and only worth it with an external
-keyboard, for **⌘⇧H** and **⌘⌥H**. Download `herdr-picker-<version>.zip` from
+keyboard, for **⌘⇧H**. Download `herdr-picker-<version>.zip` from
 [Releases](https://github.com/RookieZoe/tern-plugin-herdr-picker/releases), unzip it, and put the
 `herdr-picker` folder in Files › On My iPhone (or iPad) › Tern › Plugins (via iCloud Drive or
 AirDrop, if you unzipped it elsewhere). If it doesn't show up, kill Tern and open it again.
