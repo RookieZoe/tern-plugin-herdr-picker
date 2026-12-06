@@ -54,7 +54,7 @@ Find a herdr-core pane…
     │ >_ Tab 3                zsh
   ✦  api / 1       working    codex  ·  ~/Codes/api
   >_ my-app / 1               zsh  ·  ~/Codes/my-app
-                                                 Close   Open
+                         Close   Open below ⇧↵   Open right ↵
 ```
 
 A pane already attached in a Tern block, by this plugin or not, shows a check. Picking it closes the
@@ -76,9 +76,9 @@ Filter folders, or type a path…
 ```
 
 ↵ on a folder goes into it, Backspace (with nothing typed) goes up, and **Use …** or **Create here**
-(⌘↵) starts the space there (⇧↵ or ⌘⇧↵ to open it below). Type to filter the folders, or type a path starting with `/` or `~` to
-jump to it (on Windows also `D:\…`, or just `D:`). Folders starting with `.` aren't listed; type
-their path instead.
+(⌘↵) starts the space there (⇧↵ or ⌘⇧↵ to open it below). Type to filter the folders, or type a
+path starting with `/` or `~` to jump to it (on Windows also `D:\…`, or just `D:`). Folders starting
+with `.` aren't listed; type their path instead.
 
 On a Windows host, **..** at a drive's root (`C:\`) lists the drives, with each one's label; ↵ on a
 drive goes to its root, and Esc or Backspace goes back to the folder you came from. A drive that
@@ -115,7 +115,7 @@ The plugin has two halves, and each comes from a different machine:
 
 | Install on | Gives you |
 |---|---|
-| The machine you're sitting at (the client) | The keys and the "Herdr: open …" commands, and the fallback below |
+| The machine you're sitting at (the client) | The key and the **Herdr: open** command, and the fallback below |
 | The remote host | The Herdr block itself, and **New Herdr block** in the command palette |
 
 So install it on both (see [On a remote host](#on-a-remote-host)). With only one:
@@ -236,6 +236,11 @@ or any pane that reports an agent status, counts as an agent CLI. Finished panes
 
 - Tern plugins can't add a category to the command palette, so the plugin opens its own block.
 - New spaces get Herdr's automatic name; naming one needs the Herdr app (rename it there).
+- With pane headers on, a pane the plugin opens wears Tern's **Agent** chip and its title shows
+  `sh`, even for a plain shell: Tern counts every pane opened with a command as an agent
+  ([stencil-hq/tern-sdk#214](https://github.com/stencil-hq/tern-sdk/issues/214)).
+- Tern draws the card's frame (its title bar and the hint along the bottom) and sizes it; the
+  plugin can't change either.
 
 ## License
 

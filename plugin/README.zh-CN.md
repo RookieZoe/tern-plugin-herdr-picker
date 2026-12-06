@@ -49,7 +49,7 @@ Find a herdr-core pane…
     │ >_ Tab 3                zsh
   ✦  api / 1       working    codex  ·  ~/Codes/api
   >_ my-app / 1               zsh  ·  ~/Codes/my-app
-                                                 Close   Open
+                         Close   Open below ⇧↵   Open right ↵
 ```
 
 已经在某个 Tern block 里连接着的窗格（不论是不是本插件打开的）会显示一个勾。选中它会关闭 Herdr block
@@ -103,7 +103,7 @@ Herdr block 运行在会话所属的主机上。在连接到远程 Tern 主机�
 
 | 安装在 | 提供 |
 |---|---|
-| 你正在用的机器（客户端） | 快捷键、"Herdr: open …" 命令，以及下文的兜底方式 |
+| 你正在用的机器（客户端） | 快捷键、**Herdr: open** 命令，以及下文的兜底方式 |
 | 远程主机 | Herdr block 本身，以及命令面板里的 **New Herdr block** |
 
 所以两边都要装（见[在远程主机上](#在远程主机上)）。只装一边时：
@@ -218,6 +218,9 @@ block 运行在 Tern 的会话 daemon 里，它的 `PATH` 是系统默认值，�
 
 - Tern 插件无法在命令面板里添加分类，所以插件打开的是自己的 block。
 - 新 space 使用 Herdr 自动起的名字；要命名需借助 Herdr app（在那里重命名）。
+- 打开窗格标题栏时，插件打开的窗格会带上 Tern 的**智能体**标记，标题显示 `sh`，即使里面只是普通 shell：
+  Tern 把所有带命令打开的窗格都算作智能体（[stencil-hq/tern-sdk#214](https://github.com/stencil-hq/tern-sdk/issues/214)）。
+- 卡片的边框（顶部标题栏和底部提示）和大小由 Tern 决定，插件改不了。
 
 ## 许可证
 
