@@ -141,6 +141,20 @@ Checked on macOS with Tern 0.9.35, 2026-11-25/26, first with a throwaway probe p
   so an `hc` path with a space still runs. `tern ls --json` reports it as
   `command = "powershell.exe -NoProfile -Command '[Console]::Write(…); & ''C:\…\hc.exe'' attach t5'"`,
   which `attached_address`'s `hc… attach <addr>` pattern reads.
+- Every pane opened with a command is an agent block in Tern 0.9.43: with pane headers on, its
+  header wears the Agent chip (智能体), whatever the command (`hc attach t3`, `zsh -i`,
+  `sleep 100000`), with or without OSC 7501, and `state=clear` doesn't take it off. Only a pane
+  opened without a command (a shell) has none; neither `tern split` nor `Launch` has an option
+  for it. Such a pane's header title is the command's program (`/bin/sh` for the idle wrapper,
+  shown as `<cwd> - sh`), unless the program sets one with OSC 2. `hc attach` itself prints no
+  OSC 7501 or title (checked on a plain zsh). Checked in an isolated Tern 0.9.43 with
+  `"pane_headers": "Always"`, 2026-12-06.
+- The way around the chip, a plain shell split that `tern run` types
+  ` printf '<OSC 2><OSC 7501 idle>'; exec hc attach <addr>` into, had no chip, the title from OSC 2
+  and no close prompt, but every such OSC printed by a command in a shell pane (OSC 2 alone, OSC
+  7501 alone, BEL- or ST-terminated, focused or not) added a `bell` entry to the inbox; the same
+  sequences from a command pane added none. Without the OSCs (` exec hc attach <addr>`) the title
+  is that command line and closing asks. Left as it is; reported to Tern instead.
 
 ## The `picker` node
 
