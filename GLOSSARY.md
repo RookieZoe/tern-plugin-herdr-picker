@@ -21,6 +21,9 @@ A named piece of work in the Herdr desktop app, holding Tabs. A Terminal belongs
 **Tab**
 One view inside a Space, showing one or more Terminals.
 
+**Terminal list**
+The Terminals the picker shows, each with its Space, Tab, Program and whether it is an Agent, and the Splits already attached to them: `hc ls`, herdr-core's `terminal.list` and `tern ls` joined by `plugin/terminal_list.luau`, a pure function of the three outputs. A Space or Tab the Herdr app hasn't named is named there for display only.
+
 **Split**
 A Tern pane the plugin opens to show a Terminal, beside the focused one.
 _Avoid_: pane (ambiguous between Tern, Herdr and herdr-core)

@@ -32,6 +32,9 @@ local SplitCommand = require("./split_command")
 local split_command = SplitCommand(tern)
 -- The `tern-herdr-picker:` link the window half's route reads.
 local link = require("./link")(tern)
+-- `hc ls`, terminal.list and `tern ls` joined into the Terminals listed.
+local TerminalList = require("./terminal_list")
+local terminal_list = TerminalList(tern)
 
 -- Messages from locales/<lang>.toml, in the host's language. Called while
 -- rendering, so a language change shows on the next render.
@@ -130,21 +133,7 @@ local STATUS: { [string]: { text: string, tone: string } } = {
 	error = { text = "status.error", tone = "error" },
 }
 
-type Pane = {
-	address: string,
-	name: string?, -- hc's name for it (`hp-<hex>` when this block started it)
-	space_id: string?, -- herdr.space label; nil outside any space
-	tab_id: string?, -- herdr.tab label
-	named: boolean, -- `where` came from the Herdr app, not from name_unnamed
-	space: string, -- the space's name, from `where`
-	tab: string,
-	where: string,
-	program: string,
-	agent: boolean,
-	status: string?,
-	cwd: string,
-	index: number, -- position in hc's order
-}
+type Pane = TerminalList.Terminal
 
 type Space = { id: string, name: string, cwd: string, tabs: number }
 
@@ -290,20 +279,6 @@ local function parent(dir: string): string?
 		return head
 	end
 	return (string.gsub(head, "[/\\]+$", ""))
-end
-
-local function program_name(raw: string): string
-	local base = string.match(raw, "([^/\\]+)$") or raw
-	base = string.gsub(base, "%.[eE][xX][eE]$", "")
-	base = string.gsub(base, "^%-", "") -- a login shell's "-zsh"
-	return string.lower(base)
-end
-
--- hc reports a status only for agent CLIs; a known agent's name covers one
--- that hasn't reported (yet).
-local function is_agent(p: Pane): boolean
-	local k = PROGRAMS[p.program]
-	return p.status ~= nil or (k ~= nil and k.agent)
 end
 
 -- UTF-16 offset of byte position `i` in `s`, as the picker's hits count.
@@ -452,162 +427,19 @@ local function detect_clis(s: State)
 	end)
 end
 
-local function parse_ls(stdout: string): { Pane }?
-	local ok, doc = pcall(tern.json.decode, stdout)
-	if not ok or type(doc) ~= "table" or type(doc.terminals) ~= "table" then
-		return nil
-	end
-	local out: { Pane } = {}
-	for _, r in doc.terminals do
-		if type(r) == "table" and type(r.address) == "string" and r.state ~= "finished" then
-			local program = program_name(if type(r.agent) == "string" then r.agent else "")
-			local status = r.status
-			if type(status) == "table" then
-				status = status.state
-			end
-			local where = if type(r.where) == "string" and r.where ~= "" then r.where else r.address
-			local space, tab = string.match(where, "^(.*) / (.-)$")
-			table.insert(out, {
-				address = r.address,
-				name = if type(r.name) == "string" and r.name ~= "" then r.name else nil,
-				space = space or where,
-				tab = tab or where,
-				where = where,
-				named = type(r.where) == "string" and r.where ~= "",
-				program = program,
-				agent = false, -- set by load_panes, once the foreground is known
-				status = if type(status) == "string" then status else nil,
-				cwd = if type(r.cwd) == "string" then r.cwd else "",
-				index = #out + 1,
-			})
-		end
-	end
-	return out
-end
-
--- What terminal.list adds to hc ls, per address: the herdr.space label and
--- the foreground program (its argv[0]: `foreground.name` can be a version,
--- as Claude Code's `2.1.332`).
-type Extra = { space: string?, tab: string?, foreground: string? }
-
--- The folder a path ends in ("/a/b/" → "b"), nil for a root or "".
-local function folder_name(path: string): string?
-	local name = string.match((string.gsub(path, "[/\\]+$", "")), "([^/\\]+)$")
-	return if name and not string.match(name, "^%a:$") then name else nil
-end
-
--- The Herdr app writes `where` ("my-app / 2") when it adopts a new space or
--- tab, so a terminal started while it is closed has none, and would show as
--- its address. Such terminals get a name in the app's manner, for the list
--- only (the label stays the app's to write): the space's name from a named
--- terminal of the same space, else its first terminal's folder; tabs
--- numbered after the space's highest, in hc's order. `panes` is in hc's order.
-type NameGroup = { name: string?, top: number, tabs: { [string]: string } }
-
-local function name_unnamed(panes: { Pane })
-	local groups: { [string]: NameGroup } = {}
-	for _, p in panes do
-		if p.space_id then
-			local g = groups[p.space_id]
-			if not g then
-				g = { name = nil, top = 0, tabs = {} }
-				groups[p.space_id] = g
-			end
-			if p.named then
-				g.name = g.name or p.space
-				local n = tonumber(p.tab)
-				if n and n > g.top then
-					g.top = n
-				end
-				if p.tab_id then
-					g.tabs[p.tab_id] = p.tab
-				end
-			end
-		end
-	end
-	for _, p in panes do
-		local g = if p.space_id then groups[p.space_id] else nil
-		if g and not p.named then
-			local name = g.name or folder_name(p.cwd) or p.address
-			g.name = name
-			local tab = if p.tab_id then g.tabs[p.tab_id] else nil
-			if not tab then
-				g.top += 1
-				tab = tostring(g.top)
-				if p.tab_id then
-					g.tabs[p.tab_id] = tab
-				end
-			end
-			p.space = name
-			p.tab = tab :: string
-			p.where = name .. " / " .. (tab :: string)
-		end
-	end
-end
-
-local function parse_list(stdout: string): { [string]: Extra }
-	local out: { [string]: Extra } = {}
-	local ok, doc = pcall(tern.json.decode, first_line(stdout))
-	if not ok or type(doc) ~= "table" or type(doc.result) ~= "table" or type(doc.result.terminals) ~= "table" then
-		return out
-	end
-	for _, r in doc.result.terminals do
-		if type(r) == "table" and type(r.address) == "string" then
-			local e: Extra = {}
-			local space = if type(r.labels) == "table" then r.labels["herdr.space"] else nil
-			if type(space) == "string" and space ~= "" then
-				e.space = space
-			end
-			local tab = if type(r.labels) == "table" then r.labels["herdr.tab"] else nil
-			if type(tab) == "string" and tab ~= "" then
-				e.tab = tab
-			end
-			local fg = r.foreground
-			local argv0 = if type(fg) == "table" and type(fg.argv) == "table" then fg.argv[1] else nil
-			if type(argv0) == "string" and argv0 ~= "" then
-				e.foreground = program_name(argv0)
-			end
-			out[r.address] = e
-		end
-	end
-	return out
-end
-
--- address → live block, from `tern ls --json`.
-local function parse_attached(stdout: string): { [string]: number }
-	local out: { [string]: number } = {}
-	local ok, doc = pcall(tern.json.decode, stdout)
-	if not ok or type(doc) ~= "table" or type(doc.sessions) ~= "table" then
-		return out
-	end
-	for _, session in doc.sessions do
-		for _, tab in (if type(session) == "table" and type(session.tabs) == "table" then session.tabs else {}) do
-			for _, b in (if type(tab) == "table" and type(tab.blocks) == "table" then tab.blocks else {}) do
-				if type(b) == "table" and type(b.id) == "number" and b.live and b.exited == nil then
-					local addr = split_command.attached(b)
-					if addr and not out[addr] then
-						out[addr] = b.id
-					end
-				end
-			end
-		end
-	end
-	return out
-end
-
--- Calls `cb` with the blocks already attached to herdr-core terminals
--- (empty when the `tern` CLI can't tell).
-local function load_attached(s: State, cb: (attached: { [string]: number }) -> ())
+-- Calls `cb` with `tern ls --json`'s output ("" when the `tern` CLI can't
+-- tell).
+local function load_tern_ls(s: State, cb: (out: string) -> ())
 	local tern_exe = tern_bin()
 	if not tern_exe then
-		cb({})
+		cb("")
 		return
 	end
 	run({ tern_exe, "ls", "--json" }, nil, function(ok, out, err)
 		if not ok then
 			log("tern ls failed", err)
 		end
-		cb(if ok then parse_attached(out) else {})
+		cb(if ok then out else "")
 	end, s.target)
 end
 
@@ -621,8 +453,8 @@ local function set_mode(s: State, mode: string)
 	s.err = nil
 end
 
--- Loads the terminals (`hc ls` joined with terminal.list's labels) into
--- `s.panes`, then renders.
+-- Loads the Terminals (`hc ls` joined with terminal.list and `tern ls`, by
+-- the Terminal list module) into `s.panes` and `s.attached`, then renders.
 local function load_panes(s: State)
 	local hc = split_command.hc_bin()
 	if not hc then
@@ -633,8 +465,8 @@ local function load_panes(s: State)
 	s.loading = true
 	s.err = nil
 	local ls_out: string? = nil
-	local spaces_out: string? = nil
-	local attached: { [string]: number }? = nil
+	local list_out: string? = nil
+	local tern_ls_out: string? = nil
 	local failed: string? = nil
 	local function done()
 		if failed then
@@ -643,36 +475,19 @@ local function load_panes(s: State)
 			s.cx:render()
 			return
 		end
-		if not ls_out or not spaces_out or not attached then
+		if not ls_out or not list_out or not tern_ls_out then
 			return
 		end
-		s.attached = attached
-		local panes = parse_ls(ls_out)
 		s.loading = false
-		if not panes then
+		local l = terminal_list.join({ ls = ls_out, list = list_out, tern_ls = tern_ls_out }, function(program)
+			local k = PROGRAMS[program]
+			return k ~= nil and k.agent
+		end)
+		if not l then
 			s.err = t("error.hc_ls_unreadable")
 		else
-			local extra = parse_list(spaces_out)
-			for _, p in panes do
-				local e = extra[p.address]
-				p.space_id = e and e.space
-				p.tab_id = e and e.tab
-				-- The Program: the name an agent reports (hc ls gives it while
-				-- there is a status), else the foreground program, else the
-				-- one the terminal started with.
-				if p.status == nil and e and e.foreground then
-					p.program = e.foreground
-				end
-				p.agent = is_agent(p)
-			end
-			name_unnamed(panes)
-			-- Blocks that started their terminal name it, not its address.
-			for _, p in panes do
-				if p.name and attached[p.name] and not attached[p.address] then
-					attached[p.address] = attached[p.name]
-				end
-			end
-			s.panes = panes
+			s.panes = l.terminals
+			s.attached = l.attached
 		end
 		s.cx:render()
 	end
@@ -689,11 +504,11 @@ local function load_panes(s: State)
 	-- "New tab", and shows the program it started with.
 	run({ hc, "connect", "--json" }, '{"jsonrpc":"2.0","id":1,"method":"terminal.list","params":{}}\n',
 		function(ok, out, _err)
-			spaces_out = if ok then out else ""
+			list_out = if ok then out else ""
 			done()
 		end)
-	load_attached(s, function(a)
-		attached = a
+	load_tern_ls(s, function(out)
+		tern_ls_out = out
 		done()
 	end)
 end
@@ -877,8 +692,8 @@ local function open_pane(s: State, address: string, cwd: string)
 	s.busy = true
 	-- Ask Tern afresh: the pane may have been attached or closed since the
 	-- list was drawn.
-	load_attached(s, function(attached)
-		local existing = attached[address]
+	load_tern_ls(s, function(out)
+		local existing = terminal_list.attached(out, s.panes)[address]
 		if existing then
 			-- Close this block first, so its closing doesn't take the focus
 			-- back; the process outlives the block.
