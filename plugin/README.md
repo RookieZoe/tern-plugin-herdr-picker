@@ -180,7 +180,8 @@ translated shows in English.
 - herdr-core's `hc` CLI, version with `hc ls --json`, `hc connect` (`terminal.list`), `hc attach`,
   `hc run --label`, `hc exec` and `hc send`
 - The Herdr app is optional. Without it a new space's shell still opens in Tern; the space shows up
-  once the app runs.
+  in the app once it runs. Until the app has named a new space or tab, the plugin lists it the way
+  the app would: after its folder, with the tabs numbered on (`my-app / 2`).
 
 Works on macOS, Linux and Windows.
 

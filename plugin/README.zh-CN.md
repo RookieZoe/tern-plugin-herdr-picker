@@ -168,7 +168,8 @@ block、两个命令和各种提示都跟随 Tern 的语言：英文，或 Tern 
 
 - 支持插件的 Tern
 - herdr-core 的 `hc` CLI，版本需支持 `hc ls --json`、`hc connect`（`terminal.list`）、`hc attach`、`hc run --label`、`hc exec` 和 `hc send`
-- Herdr app 可选。没有它，新 space 的 shell 照样会在 Tern 里打开；app 运行后该 space 才会显示出来。
+- Herdr app 可选。没有它，新 space 的 shell 照样会在 Tern 里打开；app 运行后该 space 才会在 app 里显示出来。
+  在 app 给新 space 或标签页起名之前，插件按 app 的规则显示它：用文件夹名，标签页接着编号（`my-app / 2`）。
 
 支持 macOS、Linux 和 Windows。
 

@@ -20,12 +20,25 @@ local t = tern.i18n.t -- messages from locales/<lang>.toml
 -- free there.
 local KEY = if MAC then "cmd+shift+h" else "ctrl+alt+h"
 
+-- Tokens of the Herdr blocks this window opened. The block's link reaches
+-- every window attached to its host (`cx:open` from a process callback, not
+-- from an event, goes to all of them, a remote client on another machine
+-- included, and they may share the window key ""), so the link carries the
+-- token back (`win=`) and only the window holding it opens the pane.
+local sent: { [string]: boolean } = {}
+
+local function new_token(): string
+	local tok = string.format("%x", math.floor(tern.now() * 1000))
+	sent[tok] = true
+	return tok
+end
+
 -- With no pane to open beside (an empty session, e.g. a remote host's with
 -- no blocks yet), or when the glimpse can't open: in a tab of its own, which
 -- the pane it ends with replaces.
 local function open_tab(cx: WindowCx)
 	local ok, pane = pcall(function()
-		return cx:new_block(KIND, { "mode=home" }, "tab", { focus = true })
+		return cx:new_block(KIND, { "mode=home", "win=" .. new_token() }, "tab", { focus = true })
 	end)
 	if not ok then
 		cx:toast("error", t("error.cant_open_block"), tostring(pane))
@@ -44,7 +57,7 @@ local function open(cx: WindowCx)
 		open_tab(cx)
 		return
 	end
-	local args = { "mode=home", "beside=" .. tostring(focused) }
+	local args = { "mode=home", "beside=" .. tostring(focused), "win=" .. new_token() }
 	local ok, pane = pcall(function()
 		return cx:new_block(KIND, args, "glimpse", { focus = true })
 	end)
@@ -184,6 +197,14 @@ tern.route.link(function(link: LinkRequest, cx: WindowCx): RouteDecision?
 		return nil
 	end
 	local params = query_params(link.url)
+	-- Another window's block: that window opens the pane. (A block from
+	-- before 0.5.9 sends no token.)
+	if params.win then
+		if not sent[params.win] then
+			return { handled = true }
+		end
+		sent[params.win] = nil
+	end
 	local address = params.addr
 	if not address or not string.match(address, "^[%w%-_]+$") then
 		cx:toast("error", t("error.bad_link"), link.url)

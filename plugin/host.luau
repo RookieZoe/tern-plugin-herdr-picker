@@ -145,6 +145,8 @@ end
 type Pane = {
 	address: string,
 	space_id: string?, -- herdr.space label; nil outside any space
+	tab_id: string?, -- herdr.tab label
+	named: boolean, -- `where` came from the Herdr app, not from name_unnamed
 	space: string, -- the space's name, from `where`
 	tab: string,
 	where: string,
@@ -184,6 +186,9 @@ type State = {
 	-- `side`, through the link route. Only the window can name its panes.
 	beside: string?,
 	side: string,
+	-- The token of the window that opened the block (`win=`), handed back in
+	-- the link so only that window opens the pane (window.luau `sent`).
+	win: string?,
 	attached: { [string]: number }, -- address → the Tern block running `hc attach` on it
 	collapsed: { [string]: boolean }, -- pick: space groups folded shut
 	clis: { Found }?, -- the Agent CLIs installed here; nil until detected
@@ -502,6 +507,7 @@ local function parse_ls(stdout: string): { Pane }?
 				space = space or where,
 				tab = tab or where,
 				where = where,
+				named = type(r.where) == "string" and r.where ~= "",
 				program = program,
 				agent = false, -- set by load_panes, once the foreground is known
 				status = if type(status) == "string" then status else nil,
@@ -516,7 +522,62 @@ end
 -- What terminal.list adds to hc ls, per address: the herdr.space label and
 -- the foreground program (its argv[0]: `foreground.name` can be a version,
 -- as Claude Code's `2.1.332`).
-type Extra = { space: string?, foreground: string? }
+type Extra = { space: string?, tab: string?, foreground: string? }
+
+-- The folder a path ends in ("/a/b/" → "b"), nil for a root or "".
+local function folder_name(path: string): string?
+	local name = string.match((string.gsub(path, "[/\\]+$", "")), "([^/\\]+)$")
+	return if name and not string.match(name, "^%a:$") then name else nil
+end
+
+-- The Herdr app writes `where` ("my-app / 2") when it adopts a new space or
+-- tab, so a terminal started while it is closed has none, and would show as
+-- its address. Such terminals get a name in the app's manner, for the list
+-- only (the label stays the app's to write): the space's name from a named
+-- terminal of the same space, else its first terminal's folder; tabs
+-- numbered after the space's highest, in hc's order. `panes` is in hc's order.
+type NameGroup = { name: string?, top: number, tabs: { [string]: string } }
+
+local function name_unnamed(panes: { Pane })
+	local groups: { [string]: NameGroup } = {}
+	for _, p in panes do
+		if p.space_id then
+			local g = groups[p.space_id]
+			if not g then
+				g = { name = nil, top = 0, tabs = {} }
+				groups[p.space_id] = g
+			end
+			if p.named then
+				g.name = g.name or p.space
+				local n = tonumber(p.tab)
+				if n and n > g.top then
+					g.top = n
+				end
+				if p.tab_id then
+					g.tabs[p.tab_id] = p.tab
+				end
+			end
+		end
+	end
+	for _, p in panes do
+		local g = if p.space_id then groups[p.space_id] else nil
+		if g and not p.named then
+			local name = g.name or folder_name(p.cwd) or p.address
+			g.name = name
+			local tab = if p.tab_id then g.tabs[p.tab_id] else nil
+			if not tab then
+				g.top += 1
+				tab = tostring(g.top)
+				if p.tab_id then
+					g.tabs[p.tab_id] = tab
+				end
+			end
+			p.space = name
+			p.tab = tab :: string
+			p.where = name .. " / " .. (tab :: string)
+		end
+	end
+end
 
 local function parse_list(stdout: string): { [string]: Extra }
 	local out: { [string]: Extra } = {}
@@ -530,6 +591,10 @@ local function parse_list(stdout: string): { [string]: Extra }
 			local space = if type(r.labels) == "table" then r.labels["herdr.space"] else nil
 			if type(space) == "string" and space ~= "" then
 				e.space = space
+			end
+			local tab = if type(r.labels) == "table" then r.labels["herdr.tab"] else nil
+			if type(tab) == "string" and tab ~= "" then
+				e.tab = tab
 			end
 			local fg = r.foreground
 			local argv0 = if type(fg) == "table" and type(fg.argv) == "table" then fg.argv[1] else nil
@@ -657,6 +722,7 @@ local function load_panes(s: State)
 			for _, p in panes do
 				local e = extra[p.address]
 				p.space_id = e and e.space
+				p.tab_id = e and e.tab
 				-- The Program: the name an agent reports (hc ls gives it while
 				-- there is a status), else the foreground program, else the
 				-- one the terminal started with.
@@ -665,6 +731,7 @@ local function load_panes(s: State)
 				end
 				p.agent = is_agent(p)
 			end
+			name_unnamed(panes)
 			s.panes = panes
 		end
 		s.cx:render()
@@ -792,6 +859,9 @@ local function open_by_link(s: State, address: string, cwd: string)
 	end
 	if s.beside then
 		url ..= "&beside=" .. s.beside .. "&side=" .. s.side
+	end
+	if s.win then
+		url ..= "&win=" .. s.win
 	end
 	log("open by link", url)
 	s.cx:open(url)
@@ -1527,6 +1597,8 @@ tern.block.define("herdr", {
 				s.beside = v
 			elseif k == "side" and (v == "right" or v == "down") then
 				s.side = v
+			elseif k == "win" and v and string.match(v, "^%x+$") then
+				s.win = v
 			end
 		end
 		if s.dir == "" or not is_dir(s.dir) then

@@ -107,6 +107,14 @@ Checked on macOS with Tern 0.9.35, 2026-11-25/26, first with a throwaway probe p
     is in no tab, so `tern split <parked pane>` fails (`no block is called …`). Split the block
     itself instead.
   - Reloading a plugin turns an open glimpse block into an ordinary split.
+- A host half's `cx:open(link)` goes only to the window that sent the event when it is called while
+  the block handles an event or key; from a process callback (after `hc run`, `tern ls`) it goes to
+  every window attached to the host, each running its own `tern.route.link`. Seen 2026-12-11 on
+  Tern 0.9.50: with ZOE-PC's Tern attached to the Mac's daemon as a remote client, every pane the
+  Herdr block opened opened twice in the same session. `opts.window` can't single out the sender:
+  `tern inspect --json` listed both windows with key `""`. Since 0.5.9 the window half puts a token
+  of its own in the block's args (`win=`), the host hands it back in the link, and a route that
+  didn't issue it ignores the link.
 - A block can't turn into a terminal. To "replace" itself, the Herdr block runs
   `tern split <cx.pane> right --json -- <cmd>` from the host half, then `cx:exit(0)`: the new pane
   takes over the closed block's slot. `tern split` leaves the focus where it was, so the block then
