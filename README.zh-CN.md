@@ -22,6 +22,8 @@ tern plugin install github.com/RookieZoe/tern-plugin-herdr-picker/plugin
 - `plugin/`：插件包，也是 Tern 唯一会安装的文件夹。
 - `docs/`：Tern 插件 API 的调研结论、各项调研笔记（`docs/research/`）和决策记录（英文）。
 - `tests/`：插件共享模块的 Luau 测试，放在插件包之外。
+- `types/`：Tern 插件 API 的类型定义（用 `tern plugin types types` 更新）。
+- `scripts/`：开发用的辅助脚本。
 - `GLOSSARY.md`：代码和文档里用到的术语（英文）。
 
 ## 开发
@@ -41,8 +43,17 @@ tests/run.sh tests/tern_stub.test.luau
 `tests/check.sh` 会跑 pre-commit 钩子和 CI 跑的全部检查：测试、对测试跑 `luau-analyze`、每个 `.luau`
 文件都以 `--!strict` 开头、`plugin/` 里只放插件包的文件。每个克隆执行一次
 `git config core.hooksPath .githooks` 即可启用钩子；如果只暂存了 `README.md` 而没有暂存对应的
-`README.zh-CN.md`，钩子会拒绝提交。`luau-analyze` 查不了 `host.luau` 和 `window.luau`：luau 0.749
-还没有加载 `tern.d.luau` 的选项，这两个文件请用 luau-lsp 检查。
+`README.zh-CN.md`，钩子会拒绝提交。`luau-analyze` 加载不了 Tern 的 API 类型，所以
+`tests/typecheck-plugin.sh` 用 [luau-lsp](https://github.com/JohnnyMorganz/luau-lsp/releases)
+对照 `types/tern.d.luau` 检查 `plugin/`，只有出现 `tests/luau-lsp-baseline.txt` 之外的错误才算失败
+（错误修掉后，用 `--baseline` 重写这个文件）。
+
+在真实环境里试改动：
+
+```sh
+tests/probe-tern-ls.sh               # 看当前会话的 block 各自读回成哪个 Terminal
+scripts/install-on.sh <ssh 主机>     # 把当前检出装到一台 Linux、macOS 或 Windows 测试机上
+```
 
 ## 许可证
 

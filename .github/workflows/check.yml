@@ -17,4 +17,11 @@ jobs:
           curl -sSfL -o "$RUNNER_TEMP/luau.zip" "https://github.com/luau-lang/luau/releases/download/$LUAU_VERSION/luau-ubuntu.zip"
           unzip -q "$RUNNER_TEMP/luau.zip" luau luau-analyze -d "$RUNNER_TEMP/luau"
           echo "$RUNNER_TEMP/luau" >> "$GITHUB_PATH"
+      - name: Install luau-lsp
+        env:
+          LUAU_LSP_VERSION: "1.70.1"
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/luau-lsp.zip" "https://github.com/JohnnyMorganz/luau-lsp/releases/download/$LUAU_LSP_VERSION/luau-lsp-linux-x86_64.zip"
+          unzip -q "$RUNNER_TEMP/luau-lsp.zip" luau-lsp -d "$RUNNER_TEMP/luau-lsp"
+          echo "$RUNNER_TEMP/luau-lsp" >> "$GITHUB_PATH"
       - run: sh tests/check.sh

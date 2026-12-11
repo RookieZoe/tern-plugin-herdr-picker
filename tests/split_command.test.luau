@@ -5,7 +5,7 @@ local t = require("./lib/test")
 local stub = require("./lib/tern_stub")
 local split_command = require("../plugin/split_command")
 
-type Block = { program: string, args: { string }, command: string? }
+type Block = { program: string, args: { string }?, command: string? }
 
 -- How Tern reports a block it opened, in `tern ls --json`
 -- (docs/tern-plugin-findings.md):

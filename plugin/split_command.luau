@@ -16,16 +16,19 @@ export type Request =
 export type Shell = "sh" | "powershell"
 
 -- A block as `tern ls --json` reports it; only these fields are read.
-export type Block = { read command: string?, read args: { string }? }
+export type Block = { command: string?, args: { string }? }
 
--- What of `tern` this module uses (ADR 0002).
+-- What of `tern` this module uses (ADR 0002). The factory takes `any`: the
+-- stub and Tern's `tern` are both wider than this, and table types don't
+-- widen in both of Luau's solvers.
 type Tern = {
-	read runtime: { read os: string },
-	read getenv: (name: string) -> string?,
-	read fs: { read exists: (path: string) -> boolean },
+	runtime: { os: string, jit: boolean },
+	getenv: (name: string) -> string?,
+	fs: { exists: (path: string) -> boolean },
 }
 
-return function(tern: Tern)
+return function(given: any)
+	local tern: Tern = given
 	local WINDOWS = tern.runtime.os == "windows"
 	local HOME = tern.getenv("HOME") or tern.getenv("USERPROFILE") or ""
 

@@ -23,6 +23,8 @@ Usage, requirements and limitations: [plugin/README.md](plugin/README.md).
 - `plugin/`: the plugin package, the only folder Tern installs.
 - `docs/`: Tern plugin API findings, research notes (`docs/research/`) and decision records.
 - `tests/`: Luau tests of the plugin's shared modules, outside the package.
+- `types/`: Tern's plugin API types (`tern plugin types types` refreshes them).
+- `scripts/`: development helpers.
 - `GLOSSARY.md`: the terms used in code and docs.
 
 ## Development
@@ -43,8 +45,18 @@ A shared module in `plugin/` is a factory that takes `tern` and returns the modu
 `tests/check.sh` runs everything the pre-commit hook and CI run: the tests, `luau-analyze` on
 the tests, `--!strict` on every `.luau` file, and `plugin/` holding only package files. Turn the
 hook on once per clone with `git config core.hooksPath .githooks`; it also refuses a staged
-`README.md` without its `README.zh-CN.md`. `luau-analyze` can't check `host.luau` or
-`window.luau`: as of luau 0.749 it has no option to load `tern.d.luau`, so use luau-lsp for those.
+`README.md` without its `README.zh-CN.md`. `luau-analyze` can't load Tern's API types, so
+`tests/typecheck-plugin.sh` checks `plugin/` with
+[luau-lsp](https://github.com/JohnnyMorganz/luau-lsp/releases) against `types/tern.d.luau`, and
+fails only on errors not in `tests/luau-lsp-baseline.txt` (`--baseline` rewrites that file once
+errors are fixed).
+
+To try a change for real:
+
+```sh
+tests/probe-tern-ls.sh               # how the live session's blocks read back as Terminals
+scripts/install-on.sh <ssh host>     # install this checkout on a Linux, macOS or Windows test host
+```
 
 ## License
 

@@ -2,10 +2,12 @@
 # Every check the pre-commit hook and CI run:
 #   1. each tracked .luau file in plugin/ and tests/ starts with --!strict
 #   2. plugin/, the package Tern installs, holds only package files
-#   3. luau-analyze type-checks the tests (it can't load tern.d.luau, so not
-#      host.luau or window.luau)
-#   4. tests/run.sh
-# Needs luau and luau-analyze (`brew install luau`). Exits non-zero on any failure.
+#   3. luau-analyze type-checks the tests
+#   4. tests/typecheck-plugin.sh: luau-lsp type-checks plugin/ against Tern's API
+#      (luau-analyze can't load types/tern.d.luau), failing on new errors only
+#   5. tests/run.sh
+# Needs luau and luau-analyze (`brew install luau`) and luau-lsp (release
+# binary, see tests/typecheck-plugin.sh). Exits non-zero on any failure.
 
 cd "$(dirname "$0")/.." || exit 2
 failed=0
@@ -33,6 +35,9 @@ done
 echo "== luau-analyze"
 # shellcheck disable=SC2046 # one path per word
 luau-analyze $(git ls-files 'tests/*.luau') || failed=1
+
+echo "== luau-lsp (plugin/)"
+sh tests/typecheck-plugin.sh || failed=1
 
 sh tests/run.sh || failed=1
 
