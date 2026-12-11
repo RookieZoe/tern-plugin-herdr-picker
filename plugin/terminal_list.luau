@@ -5,7 +5,7 @@
 -- the three processes and hands their output over.
 --
 --   local terminal_list = require("./terminal_list")(tern)
---   local l = terminal_list.join({ ls = …, list = …, tern_ls = … }, agent_cli)
+--   local l = terminal_list.join({ ls = …, list = …, tern_ls = … }, known_agent)
 
 local SplitCommand = require("./split_command")
 
@@ -34,7 +34,7 @@ export type Outputs = {
 
 export type List = {
 	terminals: { Terminal },
-	attached: { [string]: number }, -- address (and a Split's hp- name) → the live block attached to it
+	attached: { [string]: number }, -- address (and a Split's hp- name) → a live block running `hc attach` on it
 }
 
 -- What terminal.list adds to hc ls, per address: the herdr.space and
@@ -224,9 +224,9 @@ return function(given: any)
 	-- The list, or nil when `ls` doesn't read as hc ls's JSON. `list` and
 	-- `tern_ls` may be "" (or anything unreadable): without terminal.list
 	-- every Terminal is outside a Space and shows the program it started
-	-- with; without tern ls nothing is attached. `agent_cli` tells whether a
-	-- Program is a known Agent CLI.
-	function M.join(out: Outputs, agent_cli: (program: string) -> boolean): List?
+	-- with; without tern ls nothing is attached. `known_agent` tells whether a
+	-- Program is a known AI coding CLI (GLOSSARY: Agent).
+	function M.join(out: Outputs, known_agent: (program: string) -> boolean): List?
 		local terms = parse_ls(out.ls)
 		if not terms then
 			return nil
@@ -242,7 +242,7 @@ return function(given: any)
 			if p.status == nil and e and e.foreground then
 				p.program = e.foreground
 			end
-			p.agent = p.status ~= nil or agent_cli(p.program)
+			p.agent = p.status ~= nil or known_agent(p.program)
 		end
 		name_unnamed(terms)
 		return { terminals = terms, attached = M.attached(out.tern_ls, terms) }

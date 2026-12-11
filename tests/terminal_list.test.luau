@@ -8,13 +8,13 @@ local fixture = require("./fixtures/terminal_list")
 local TerminalList = require("../plugin/terminal_list")
 local terminal_list = TerminalList(stub())
 
-local AGENT_CLIS: { [string]: boolean } = { claude = true, codex = true, agy = true, antigravity = true, omp = true }
-local function agent_cli(program: string): boolean
-	return AGENT_CLIS[program] == true
+local KNOWN_AGENTS: { [string]: boolean } = { claude = true, codex = true, agy = true, antigravity = true, omp = true }
+local function known_agent(program: string): boolean
+	return KNOWN_AGENTS[program] == true
 end
 
 local function join(): TerminalList.List
-	local l = terminal_list.join({ ls = fixture.ls, list = fixture.list, tern_ls = fixture.tern_ls }, agent_cli)
+	local l = terminal_list.join({ ls = fixture.ls, list = fixture.list, tern_ls = fixture.tern_ls }, known_agent)
 	assert(l, "hc ls should read")
 	return l
 end
@@ -81,7 +81,7 @@ t.test("tabs are numbered after the highest named one, not the count", function(
 		{"address":"b","agent":"zsh","cwd":"/x","state":"live"},
 		{"address":"c","agent":"zsh","cwd":"/x","state":"live"}]}]]
 	local list = [[{"id":1,"jsonrpc":"2.0","result":{"terminals":[{"address":"a","labels":{"herdr.space":"s","herdr.tab":"t3"}},{"address":"b","labels":{"herdr.space":"s","herdr.tab":"tb"}},{"address":"c","labels":{"herdr.space":"s","herdr.tab":"tc"}}]}}]]
-	local l = terminal_list.join({ ls = ls, list = list, tern_ls = "" }, agent_cli)
+	local l = terminal_list.join({ ls = ls, list = list, tern_ls = "" }, known_agent)
 	assert(l)
 	t.eq({ l.terminals[2].where, l.terminals[3].where }, { "x / 4", "x / 5" })
 end)
@@ -104,7 +104,7 @@ t.test("Program names drop the path, .exe and a login shell's dash, lowercased",
 		{"address":"b","agent":"pwsh","cwd":"C:\\x","state":"live"},
 		{"address":"c","agent":"Codex.EXE","cwd":"/x","state":"live"}]}]]
 	local list = [[{"id":1,"jsonrpc":"2.0","result":{"terminals":[{"address":"a","foreground":{"argv":["-zsh"]}},{"address":"b","foreground":{"argv":["C:\\Program Files\\PowerShell\\7\\PWSH.exe"]}}]}}]]
-	local l = terminal_list.join({ ls = ls, list = list, tern_ls = "" }, agent_cli)
+	local l = terminal_list.join({ ls = ls, list = list, tern_ls = "" }, known_agent)
 	assert(l)
 	t.eq({ l.terminals[1].program, l.terminals[2].program, l.terminals[3].program }, { "zsh", "pwsh", "codex" })
 	t.eq(l.terminals[3].agent, true, "the program it started with, when terminal.list has none")
@@ -128,7 +128,7 @@ t.test("attached alone, as a Split is about to open: names mapped by the listed 
 end)
 
 t.test("without terminal.list the list still works, outside any Space", function()
-	local l = terminal_list.join({ ls = fixture.ls, list = "", tern_ls = fixture.tern_ls }, agent_cli)
+	local l = terminal_list.join({ ls = fixture.ls, list = "", tern_ls = fixture.tern_ls }, known_agent)
 	assert(l)
 	local terms = by_address(l)
 	t.eq(#l.terminals, 9)
@@ -140,20 +140,20 @@ t.test("without terminal.list the list still works, outside any Space", function
 end)
 
 t.test("terminal.list is read from its first line", function()
-	local l = terminal_list.join({ ls = fixture.ls, list = fixture.list .. '{"id":2}\n', tern_ls = "" }, agent_cli)
+	local l = terminal_list.join({ ls = fixture.ls, list = fixture.list .. '{"id":2}\n', tern_ls = "" }, known_agent)
 	assert(l)
 	t.eq(by_address(l).t5j.where, "herdr-picker / 2")
 end)
 
 t.test("without tern ls nothing is attached", function()
-	local l = terminal_list.join({ ls = fixture.ls, list = fixture.list, tern_ls = "" }, agent_cli)
+	local l = terminal_list.join({ ls = fixture.ls, list = fixture.list, tern_ls = "" }, known_agent)
 	assert(l)
 	t.eq(l.attached, {})
 end)
 
 t.test("hc ls output that doesn't read is no list", function()
-	t.eq(terminal_list.join({ ls = "hc: daemon not running", list = "", tern_ls = "" }, agent_cli), nil)
-	t.eq(terminal_list.join({ ls = '{"x":1}', list = "", tern_ls = "" }, agent_cli), nil)
+	t.eq(terminal_list.join({ ls = "hc: daemon not running", list = "", tern_ls = "" }, known_agent), nil)
+	t.eq(terminal_list.join({ ls = '{"x":1}', list = "", tern_ls = "" }, known_agent), nil)
 end)
 
 t.done()
