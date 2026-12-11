@@ -39,7 +39,9 @@ tests/run.sh tests/tern_stub.test.luau
 A shared module in `plugin/` is a factory that takes `tern` and returns the module.
 `host.luau` loads it as `require("./x")(tern)`, and a test as
 `require("../plugin/x")(stub({ os = "windows" }))`, with the stand-in from
-`tests/lib/tern_stub.luau` (`runtime.os`, `getenv`, `json`, `fs.exists`). Why:
+`tests/lib/tern_stub.luau` (`runtime.os`, `getenv`, `json`, `i18n.t`, `fs.exists`, `fs.list`). Each
+mode of the Herdr block is such a module, `mode_<name>.luau`, which also takes the Host actions
+host.luau carries out, so a test builds it with a fake Host (`tests/modes.test.luau`). Why:
 [docs/adr/0002-shared-modules-take-tern.md](docs/adr/0002-shared-modules-take-tern.md).
 
 `tests/check.sh` runs everything the pre-commit hook and CI run: the tests, `luau-analyze` on

@@ -31,3 +31,7 @@ _Avoid_: pane (ambiguous between Tern, Herdr and herdr-core)
 **Link**
 The `tern-herdr-picker:` URL the block sends to ask the window half for a Split: attach a Terminal, or start one and attach. The only protocol between the halves; `plugin/link.luau` encodes and decodes it, and decode refuses any parameter of the wrong shape, since the route builds the Split's command line from it.
 _Avoid_: URL (for this thing)
+
+**Mode**
+One page of the Herdr block: home, pick (a Terminal), space (a folder for a new Space), tab (a Space to add a Tab to), and launch, the last step of the two before it (a plain shell or an Agent CLI). Each is a table in `plugin/mode_<name>.luau`: its rows, what a row does, where Esc goes, which rows open a Split. It decides; host.luau carries out what it asks.
+_Avoid_: screen, step (for any but launch)

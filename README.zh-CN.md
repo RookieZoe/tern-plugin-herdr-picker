@@ -37,7 +37,9 @@ tests/run.sh tests/tern_stub.test.luau
 
 `plugin/` 里的共享模块是一个工厂函数：接收 `tern`，返回模块本身。`host.luau` 用
 `require("./x")(tern)` 加载它，测试用 `require("../plugin/x")(stub({ os = "windows" }))`，
-其中 `stub` 是 `tests/lib/tern_stub.luau` 提供的替身（`runtime.os`、`getenv`、`json`、`fs.exists`）。
+其中 `stub` 是 `tests/lib/tern_stub.luau` 提供的替身（`runtime.os`、`getenv`、`json`、`i18n.t`、`fs.exists`、`fs.list`）。
+Herdr 块的每个模式也是这样一个模块，即 `mode_<name>.luau`；它还接收由 host.luau 执行的 Host 动作，
+所以测试用一个假的 Host 来构建它（`tests/modes.test.luau`）。
 原因见 [docs/adr/0002-shared-modules-take-tern.md](docs/adr/0002-shared-modules-take-tern.md)（英文）。
 
 `tests/check.sh` 会跑 pre-commit 钩子和 CI 跑的全部检查：测试、对测试跑 `luau-analyze`、每个 `.luau`

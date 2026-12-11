@@ -4,8 +4,8 @@
 -- to, so `hc` and the folders it browses are that host's (a remote host's
 -- panes, a phone's view of the Mac).
 --
--- Modes, chosen by the launch arg `mode=<…>` (none: home), one table each
--- in MODES (see the Modes section):
+-- Modes, chosen by the launch arg `mode=<…>` (none: home), each a table from
+-- its module mode_<name>.luau (see mode.luau and the Modes section):
 --   home   pick one of the three below
 --   pick   herdr-core terminals, All / Agents / Terminals, opened in a split
 --   space  a folder browser; starts a shell there as a new herdr space
@@ -26,8 +26,15 @@
 -- (`tern split <target> -- …`).
 
 local TIMEOUT_MS = 8000
-local WINDOWS = tern.runtime.os == "windows"
-local HOME = tern.getenv("HOME") or tern.getenv("USERPROFILE") or ""
+
+-- What the modes share: the block's state, a Mode's table, small helpers.
+local Mode = require("./mode")
+local mode = Mode(tern)
+local trim, set_mode, skips_launch = mode.trim, mode.set_mode, mode.skips_launch
+-- Folder paths for this host's os and home folder.
+local paths = require("./paths")(tern)
+local WINDOWS, HOME = paths.windows, paths.home
+local short_path, join, is_dir = paths.short_path, paths.join, paths.is_dir
 
 -- The command a Split runs, and reading it back from `tern ls`.
 local split_command = require("./split_command")(tern)
@@ -38,11 +45,7 @@ local split_plan = SplitPlan(tern)
 local TerminalList = require("./terminal_list")
 local terminal_list = TerminalList(tern)
 
--- Messages from locales/<lang>.toml, in the host's language. Called while
--- rendering, so a language change shows on the next render.
-local function t(key: string, args: I18nArgs?): string
-	return tern.i18n.t(key, args)
-end
+local t = mode.t
 
 -- Known programs, by command name (and the name an agent reports for itself
 -- in its status): whether it is an agent CLI, and the Tern icon its row shows
@@ -64,7 +67,7 @@ end
 -- `aliases` only name it when it runs (`cursor`, `antigravity`, `kiro` and
 -- `qoder` are also the editors' own launchers, so they are never started).
 -- omp, Tern's own agent, comes first.
-type AgentCli = { name: string, icon: string?, commands: { string }, aliases: { string }? }
+type AgentCli = Mode.AgentCli
 
 local AGENT_CLIS: { AgentCli } = {
 	{ name = "omp", icon = "app-omp", commands = { "omp" } },
@@ -127,65 +130,9 @@ known(false, "mi-makefile", { "make" })
 known(false, "mi-database", { "psql", "mysql", "sqlite3", "redis-cli", "mongosh" })
 known(false, "server", { "ssh", "mosh" })
 
-local STATUS: { [string]: { text: string, tone: string } } = {
-	working = { text = "status.working", tone = "info" },
-	blocked = { text = "status.blocked", tone = "warning" },
-	done = { text = "status.done", tone = "success" },
-	idle = { text = "status.idle", tone = "muted" },
-	error = { text = "status.error", tone = "error" },
-}
-
-type Pane = TerminalList.Terminal
-
-type Space = { id: string, name: string, cwd: string, tabs: number }
-
--- A Windows drive, as the New space browser lists them above the drive roots.
-type Drive = { root: string, kind: string, ready: boolean, label: string }
-
--- An Agent CLI found on this host: the command that starts it, and where.
-type Found = { cli: AgentCli, command: string, path: string }
-
--- The last step of New space / New tab: where the new terminal starts, and
--- the mode Esc goes back to.
-type Launch = { dir: string, space: string?, name: string?, from: string }
-
-type State = {
-	mode: string,
-	entry: string, -- the mode the block opened in; Esc there closes it
-	query: string,
-	sel: number,
-	view: string, -- pick: "all" | "agents" | "terminals"
-	loading: boolean,
-	err: string?,
-	panes: { Pane },
-	dir: string, -- space: the folder being browsed
-	subdirs: { string },
-	drives: { Drive }?, -- space, Windows: the drive list is showing instead of `dir`
-	target: string,
-	-- A window's own pane id (`beside=`): the window splits that pane, on side
-	-- `side`, through the link route. Only the window can name its panes.
-	beside: string?,
-	side: string,
-	-- The token of the window that opened the block (`win=`), handed back in
-	-- the link so only that window opens the pane (window.luau `sent`).
-	win: string?,
-	-- Random hex for the next new space / tab's ids and name, fetched when
-	-- the block opens, so the link can go out from the key handler.
-	ids: string?,
-	attached: { [string]: number }, -- address → the Tern block running `hc attach` on it
-	collapsed: { [string]: boolean }, -- pick: space groups folded shut
-	clis: { Found }?, -- the Agent CLIs installed here; nil until detected
-	clis_failed: boolean, -- detection failed: only the plain terminal is offered
-	launch: Launch?, -- launch: what the chosen row starts
-	busy: boolean, -- a `tern ls` or `tern split` for Enter is running; keys and clicks wait
-	cx: BlockCx,
-}
-
--- A row of the sheet: what the picker node draws, plus what activating it does.
-type Row = {
-	id: string,
-	item: { [string]: any },
-}
+type State = Mode.State
+type Row = Mode.Row
+type Found = Mode.Found
 
 ---------------------------------------------------------------------------
 -- Small helpers
@@ -196,10 +143,6 @@ end
 
 local function first_line(s: string): string
 	return string.match(s, "[^\r\n]+") or s
-end
-
-local function trim(s: string): string
-	return string.match(s, "^%s*(.-)%s*$") or s
 end
 
 local function exists(path: string): boolean
@@ -230,94 +173,6 @@ local function tern_bin(): string?
 		"/usr/bin/tern",
 		if lad ~= "" then lad .. "/Programs/Tern/tern.exe" else "",
 	})
-end
-
--- "/Users/me/x" → "~/x".
-local function short_path(p: string): string
-	if HOME == "" then
-		return p
-	end
-	local head = string.sub(p, 1, #HOME)
-	local same = if WINDOWS then string.lower(head) == string.lower(HOME) else head == HOME
-	if same then
-		local rest = string.sub(p, #HOME + 1)
-		if rest == "" or string.match(rest, "^[/\\]") then
-			return "~" .. rest
-		end
-	end
-	return p
-end
-
-local function expand_home(p: string): string
-	if string.sub(p, 1, 1) ~= "~" then
-		return p
-	end
-	local rest = string.sub(p, 2)
-	if rest ~= "" and not string.match(rest, "^[/\\]") then
-		return p
-	end
-	return if HOME ~= "" then HOME .. rest else p
-end
-
-local function is_dir(path: string): boolean
-	return (pcall(tern.fs.list, path))
-end
-
-local function join(dir: string, name: string): string
-	if string.match(dir, "[/\\]$") then
-		return dir .. name
-	end
-	return dir .. "/" .. name
-end
-
--- "/a/b" → "/a", "/a" → "/", "C:\a" → "C:\"; nil at a root.
-local function parent(dir: string): string?
-	local trimmed = string.gsub(dir, "[/\\]+$", "")
-	local head = string.match(trimmed, "^(.*[/\\])[^/\\]+$")
-	if not head then
-		return nil
-	end
-	if head == "/" or string.match(head, "^%a:[/\\]$") then
-		return head
-	end
-	return (string.gsub(head, "[/\\]+$", ""))
-end
-
--- UTF-16 offset of byte position `i` in `s`, as the picker's hits count.
-local function u16(s: string, i: number): number
-	local n = 0
-	local ok = pcall(function()
-		for _, c in utf8.codes(string.sub(s, 1, i - 1)) do
-			n += if c > 0xFFFF then 2 else 1
-		end
-	end)
-	return if ok then n else i - 1
-end
-
-local function matches(query: string, ...: string): boolean
-	if query == "" then
-		return true
-	end
-	local q = string.lower(query)
-	for i = 1, select("#", ...) do
-		local s = select(i, ...)
-		if string.find(string.lower(s), q, 1, true) then
-			return true
-		end
-	end
-	return false
-end
-
--- Marks `query` in `label` for the picker (bold hits).
-local function hits(label: string, query: string): { { number } }?
-	if query == "" then
-		return nil
-	end
-	local a, b = string.find(string.lower(label), string.lower(query), 1, true)
-	if not a then
-		return nil
-	end
-	return { { u16(label, a), u16(label, (b :: number) + 1) } }
 end
 
 ---------------------------------------------------------------------------
@@ -448,13 +303,6 @@ end
 ---------------------------------------------------------------------------
 -- State changes
 
-local function set_mode(s: State, mode: string)
-	s.mode = mode
-	s.query = ""
-	s.sel = 1
-	s.err = nil
-end
-
 -- Loads the Terminals (`hc ls` joined with terminal.list and `tern ls`, by
 -- the Terminal list module) into `s.panes` and `s.attached`, then renders.
 local function load_panes(s: State)
@@ -537,11 +385,6 @@ local function load_dir(s: State, dir: string)
 	s.sel = 1
 end
 
--- Windows: "C:\" and the like, where ".." leads to the drive list.
-local function is_drive_root(dir: string): boolean
-	return WINDOWS and string.match(dir, "^%a:[/\\]?$") ~= nil
-end
-
 -- One line per drive: root, type, ready, label. From .NET in a process, so a
 -- slow or disconnected network drive can't use up the host half's 2 s budget.
 local DRIVES_PS = "[System.IO.DriveInfo]::GetDrives() | ForEach-Object { "
@@ -566,7 +409,7 @@ local function load_drives(s: State)
 			s.cx:render()
 			return
 		end
-		local list: { Drive } = {}
+		local list: { Mode.Drive } = {}
 		for line in string.gmatch(out, "[^\r\n]+") do
 			local root, kind, ready, label = string.match(line, "^(%a:\\)\t([^\t]*)\t([^\t]*)\t?(.*)$")
 			if root then
@@ -579,68 +422,6 @@ local function load_drives(s: State)
 		s.drives = list
 		s.cx:render()
 	end)
-end
-
--- What a typed path means: "~" expanded, and on Windows "D:" as "D:\".
-local function typed_path(q: string): string
-	if WINDOWS and string.match(q, "^%a:$") then
-		return q .. "\\"
-	end
-	return expand_home(q)
-end
-
----------------------------------------------------------------------------
--- Modes
---
--- Each mode of the block is one table in MODES, filled in by its section
--- below: its rows, what activating a row does, where Esc goes, its sheet's
--- extras, whether a row ends in a Split, and keys and actions of its own.
--- The shared key, selection and drawing code (the last two sections) looks
--- the mode up; the one mode it names is home, where Esc leads back to.
-
-type Mode = {
-	icon: string, -- the sheet's icon
-	primary: string, -- message key of the primary button
-	-- The last step of another mode: never a `mode=` launch arg, and Esc
-	-- always steps back, so its button says Back.
-	step: boolean?,
-	-- Can lead to the last step, so a block that opens in it finds the Agent
-	-- CLIs and fetches ids at once.
-	launches: boolean?,
-	enter: ((s: State) -> ())?, -- on entering the mode, and on Retry
-	rows: (s: State) -> { Row },
-	activate: (s: State, id: string) -> (),
-	-- Esc inside the mode (a list it shows in place of its own, the step it
-	-- came from); false leaves the mode the shared way: home, or close.
-	back: ((s: State) -> boolean)?,
-	-- Whether activating `sel` ends in a Split, which turns a glimpse's
-	-- primary button into Open right / Open below. None: never.
-	opens_pane: ((s: State, sel: Row) -> boolean)?,
-	-- Adds to the sheet's props: title, tabs, buttons, the empty state.
-	sheet: ((s: State, props: { [string]: any }, rows: { Row }) -> ())?,
-	-- Keys of its own, tried before the shared ones; true when handled.
-	key: ((s: State, key: Key) -> boolean)?,
-	-- Sheet actions of its own, beyond close, activate, clear and retry.
-	action: ((s: State, ev: UiEvent) -> ())?,
-}
-
-local MODES: { [string]: Mode } = {}
-
-local function mode_of(s: State): Mode
-	return MODES[s.mode] or MODES.home
-end
-
-local function enter_mode(s: State, mode: string)
-	set_mode(s, mode)
-	local m = MODES[mode]
-	if m and m.enter then
-		m.enter(s)
-	end
-end
-
--- A host known to have no Agent CLI skips the last step.
-local function skips_launch(s: State): boolean
-	return s.clis ~= nil and #s.clis == 0
 end
 
 ---------------------------------------------------------------------------
@@ -738,562 +519,45 @@ local function choose_launch(s: State, dir: string, space: string?, name: string
 end
 
 ---------------------------------------------------------------------------
--- Mode home: pick one of the three below
+-- Modes
+--
+-- Each mode is one table, from its module mode_<name>.luau (see mode.luau):
+-- its rows, what activating a row does, where Esc goes, its sheet's extras,
+-- whether a row ends in a Split, and keys and actions of its own. The modes
+-- decide; this file carries out what they ask through `host`.
 
--- Labels are message keys: home.<id> and home.<id>_detail. Each id names
--- the mode its row enters.
-local HOME_ROWS = {
-	{ id = "pick", icon = "terminal" },
-	{ id = "space", icon = "folder" },
-	{ id = "tab", icon = "list" },
-}
+local MODES: { [string]: Mode.Mode } = {}
 
-local function home_rows(s: State): { Row }
-	local out: { Row } = {}
-	for _, r in HOME_ROWS do
-		local label, detail = t("home." .. r.id), t("home." .. r.id .. "_detail")
-		if matches(s.query, label, detail) then
-			table.insert(out, {
-				id = r.id,
-				item = { id = r.id, label = label, detail = detail, icon = r.icon, hits = hits(label, s.query) },
-			})
-		end
-	end
-	return out
+local function mode_of(s: State): Mode.Mode
+	return MODES[s.mode] or MODES.home
 end
 
-MODES.home = {
-	icon = "terminal",
-	primary = "action.choose",
-	launches = true,
-	rows = home_rows,
-	activate = function(s: State, id: string)
-		enter_mode(s, id)
-	end,
-}
-
----------------------------------------------------------------------------
--- Mode pick: herdr-core terminals, All / Agents / Terminals, opened in a split
-
-local VIEWS = { "all", "agents", "terminals" }
-
-local function set_view(s: State, view: string)
-	s.view = view
-	s.sel = 1
+local function enter_mode(s: State, m: string)
+	set_mode(s, m)
+	local entered = MODES[m]
+	if entered and entered.enter then
+		entered.enter(s)
+	end
 end
 
-local function cycle_view(s: State, step: number)
-	local i = table.find(VIEWS, s.view) or 1
-	set_view(s, VIEWS[(i - 1 + step) % #VIEWS + 1])
-end
-
-local function in_view(s: State, p: Pane): boolean
-	return s.view == "all" or (s.view == "agents") == p.agent
-end
-
-local function count_panes(s: State, agents: boolean?): number
-	local n = 0
-	for _, p in s.panes do
-		if agents == nil or p.agent == agents then
-			n += 1
-		end
-	end
-	return n
-end
-
-local function find_pane(s: State, address: string): Pane?
-	for _, p in s.panes do
-		if p.address == address then
-			return p
-		end
-	end
-	return nil
-end
-
-local function pane_item(s: State, p: Pane, label: string, show_cwd: boolean): { [string]: any }
-	local bits = { if p.program ~= "" then p.program else t("pane.terminal") }
-	if show_cwd and p.cwd ~= "" then
-		table.insert(bits, short_path(p.cwd))
-	end
-	local st = p.status and STATUS[p.status]
-	local item: { [string]: any } = {
-		id = p.address,
-		label = label,
-		detail = table.concat(bits, "  ·  "),
-		badges = if st then { { text = t(st.text), tone = st.tone } } else nil,
-		hits = hits(label, s.query),
-	}
-	-- A mark draws the program's initials if Tern lacks the icon.
-	local k = PROGRAMS[p.program]
-	if k and k.icon then
-		item.mark = { text = p.program, icon = k.icon }
-	else
-		item.icon = if p.agent then "sparkle" else "terminal"
-	end
-	return item
-end
-
-local function tab_order(a: Pane, b: Pane): boolean
-	local na, nb = tonumber(a.tab), tonumber(b.tab)
-	if na and nb and na ~= nb then
-		return na < nb
-	end
-	if a.tab ~= b.tab then
-		return a.tab < b.tab
-	end
-	return a.index < b.index
-end
-
--- The panes in view, as a tree: a space with more than one pane is a row
--- of its own with its panes under it; a space with one pane is a single row.
--- Spaces keep the order their first pane has in `hc ls`.
-local function pane_rows(s: State): { Row }
-	local groups: { { key: string, name: string, panes: { Pane } } } = {}
-	local by_key: { [string]: { key: string, name: string, panes: { Pane } } } = {}
-	for _, p in s.panes do
-		if in_view(s, p) and matches(s.query, p.where, p.program, p.cwd) then
-			local key = p.space_id or ("name:" .. p.space)
-			local g = by_key[key]
-			if not g then
-				g = { key = key, name = p.space, panes = {} }
-				by_key[key] = g
-				table.insert(groups, g)
-			end
-			table.insert(g.panes, p)
-		end
-	end
-	local out: { Row } = {}
-	for _, g in groups do
-		if #g.panes == 1 then
-			local p = g.panes[1]
-			local item = pane_item(s, p, p.where, true)
-			item.depth = 0
-			table.insert(out, { id = p.address, item = item })
-		else
-			table.sort(g.panes, tab_order)
-			local id = "g:" .. g.key
-			-- A search keeps every matching group open.
-			local open = s.query ~= "" or not s.collapsed[g.key]
-			local cwd = g.panes[1].cwd
-			local same_cwd = true
-			for _, p in g.panes do
-				if p.cwd ~= cwd then
-					same_cwd = false
-				end
-			end
-			local bits = { t("pane.count", { count = #g.panes }) }
-			if same_cwd and cwd ~= "" then
-				table.insert(bits, short_path(cwd))
-			end
-			table.insert(out, {
-				id = id,
-				item = {
-					id = id,
-					label = g.name,
-					detail = table.concat(bits, "  ·  "),
-					icon = "folder",
-					depth = 0,
-					open = open,
-					hits = hits(g.name, s.query),
-				},
-			})
-			if open then
-				for _, p in g.panes do
-					local item = pane_item(s, p, t("pane.tab", { tab = p.tab }), not same_cwd)
-					item.depth = 1
-					table.insert(out, { id = p.address, item = item })
-				end
-			end
-		end
-	end
-	return out
-end
-
--- Folds or unfolds a space group row; false for any other row.
-local function toggle_group(s: State, id: string, open: boolean?): boolean
-	if string.sub(id, 1, 2) ~= "g:" then
-		return false
-	end
-	local key = string.sub(id, 3)
-	if open == nil then
-		s.collapsed[key] = not s.collapsed[key] or nil
-	else
-		s.collapsed[key] = (not open) or nil
-	end
-	return true
-end
-
-MODES.pick = {
-	icon = "terminal",
-	primary = "action.open",
-	enter = load_panes,
-	rows = pane_rows,
-	activate = function(s: State, id: string)
-		if toggle_group(s, id) then
-			return
-		end
-		local p = find_pane(s, id)
-		if p then
-			act(s, { kind = "attach", address = p.address, cwd = p.cwd })
-		end
-	end,
-	-- A pane, not a space group.
-	opens_pane = function(_s: State, sel: Row): boolean
-		return sel.item.open == nil
-	end,
-	sheet = function(s: State, props: { [string]: any }, _rows: { Row })
-		local current: { string } = {}
-		for _, p in s.panes do
-			if s.attached[p.address] then
-				table.insert(current, p.address)
-			end
-		end
-		props.current = current
-		props.tabs = {
-			{ id = "all", label = t("view.all"), count = count_panes(s, nil) },
-			{ id = "agents", label = t("view.agents"), count = count_panes(s, true) },
-			{ id = "terminals", label = t("view.terminals"), count = count_panes(s, false) },
-		}
-		props.tab = s.view
-		props.layout = "tree"
-		if not s.loading and not s.err and #s.panes == 0 then
-			props.empty = t("pane.none")
-		end
-	end,
-	-- ←/→ and Tab / Shift+Tab switch the view.
-	key = function(s: State, key: Key): boolean
-		local name = key.name
-		if name == "right" or name == "left" or name == "tab" then
-			cycle_view(s, if name == "left" or (name == "tab" and key.shift) then -1 else 1)
-			return true
-		end
-		return false
-	end,
-	action = function(s: State, ev: UiEvent)
-		if ev.act == "tab" and type(ev.value) == "string" then
-			set_view(s, ev.value)
-		end
+local host: Mode.Host = {
+	enter_mode = enter_mode,
+	load_panes = load_panes,
+	load_dir = load_dir,
+	load_drives = load_drives,
+	choose_launch = choose_launch,
+	act = act,
+	icon_of = function(program: string): string?
+		local k = PROGRAMS[program]
+		return if k then k.icon else nil
 	end,
 }
 
----------------------------------------------------------------------------
--- Mode space: a folder browser; starts a shell there as a new herdr space
-
-local function looks_like_path(q: string): boolean
-	return string.match(q, "^[/~]") ~= nil or string.match(q, "^%a:[/\\]") ~= nil
-		or (WINDOWS and string.match(q, "^%a:$") ~= nil)
-end
-
-local function space_rows(s: State): { Row }
-	local out: { Row } = {}
-	local q = trim(s.query)
-	if s.drives and not looks_like_path(q) then
-		for _, d in s.drives do
-			if matches(q, d.root, d.label) then
-				local bits = { d.kind }
-				if d.label ~= "" then
-					table.insert(bits, 1, d.label)
-				end
-				table.insert(out, {
-					id = "v:" .. d.root,
-					item = {
-						id = "v:" .. d.root,
-						label = d.root,
-						detail = if d.ready then table.concat(bits, "  ·  ") else d.kind .. "  ·  " .. t("space.drive_not_ready"),
-						icon = "folder",
-						hits = hits(d.root, q),
-						disabled = if d.ready then nil else t("space.drive_not_ready_reason"),
-					},
-				})
-			end
-		end
-		return out
-	end
-	if looks_like_path(q) then
-		local path = typed_path(q)
-		local ok = is_dir(path)
-		table.insert(out, {
-			id = "@go",
-			item = {
-				id = "@go",
-				label = t("space.go", { path = q }),
-				detail = if ok then "" else t("space.not_folder"),
-				icon = "folder",
-				disabled = if ok then nil else t("space.not_folder_reason"),
-			},
-		})
-		return out
-	end
-	if q == "" then
-		table.insert(out, {
-			id = "@use",
-			item = { id = "@use", label = t("space.use", { path = short_path(s.dir) }), detail = t("space.use_detail"), icon = "terminal" },
-		})
-		local up = parent(s.dir)
-		if up then
-			table.insert(out, { id = "@up", item = { id = "@up", label = "..", detail = short_path(up), icon = "folder" } })
-		elseif is_drive_root(s.dir) then
-			table.insert(out, { id = "@drives", item = { id = "@drives", label = "..", detail = t("space.drives"), icon = "folder" } })
-		end
-	end
-	for _, name in s.subdirs do
-		if matches(q, name) then
-			table.insert(out, {
-				id = "d:" .. name,
-				item = { id = "d:" .. name, label = name .. "/", icon = "folder", hits = hits(name, q) },
-			})
-		end
-	end
-	return out
-end
-
--- One level up: from the drive list back to the folder, from a folder to
--- its parent, from a drive root (Windows) to the drive list.
-local function go_up(s: State)
-	local up = parent(s.dir)
-	if s.drives then
-		load_dir(s, s.dir)
-	elseif up then
-		load_dir(s, up)
-	elseif is_drive_root(s.dir) then
-		load_drives(s)
-	end
-end
-
--- Create here (⌘↵, the button): a new space in the folder shown, not from
--- the drive list.
-local function create_here(s: State)
-	if not s.drives then
-		choose_launch(s, s.dir, nil, nil)
-	end
-end
-
-MODES.space = {
-	icon = "folder",
-	primary = "action.choose",
-	launches = true,
-	enter = function(s: State)
-		load_dir(s, s.dir)
-	end,
-	rows = space_rows,
-	activate = function(s: State, id: string)
-		if id == "@use" then
-			choose_launch(s, s.dir, nil, nil)
-		elseif id == "@up" or id == "@drives" then -- the ".." row
-			go_up(s)
-		elseif id == "@go" then
-			local path = typed_path(trim(s.query))
-			if is_dir(path) then
-				load_dir(s, path)
-			end
-		elseif string.sub(id, 1, 2) == "v:" then
-			load_dir(s, string.sub(id, 3))
-		elseif string.sub(id, 1, 2) == "d:" then
-			load_dir(s, join(s.dir, string.sub(id, 3)))
-		end
-	end,
-	-- The drive list steps back to the folder it came from.
-	back = function(s: State): boolean
-		if s.drives then
-			load_dir(s, s.dir)
-			return true
-		end
-		return false
-	end,
-	-- Use this folder, when the last step is skipped.
-	opens_pane = function(s: State, sel: Row): boolean
-		return skips_launch(s) and sel.id == "@use"
-	end,
-	sheet = function(s: State, props: { [string]: any }, _rows: { Row })
-		props.title = t("sheet.space_title")
-		props.subtitle = if s.drives then t("space.drives") else short_path(s.dir)
-		-- Before the primary button, the last.
-		local before_primary = #props.actions
-		table.insert(props.actions, before_primary,
-			{ id = "create", label = t("action.create_here"), keys = { "cmd", "enter" }, disabled = (s.drives ~= nil) or nil })
-	end,
-	-- Backspace in an empty query goes up a folder; ⌘↵ / Ctrl+↵ uses this one.
-	key = function(s: State, key: Key): boolean
-		local name = key.name
-		if name == "backspace" and s.query == "" then
-			go_up(s)
-			return true
-		elseif name == "enter" and (key.meta or key.ctrl) then
-			s.side = if key.shift then "down" else "right"
-			create_here(s)
-			return true
-		end
-		return false
-	end,
-	action = function(s: State, ev: UiEvent)
-		if ev.act == "create" then
-			s.side = "right"
-			create_here(s)
-		end
-	end,
-}
-
----------------------------------------------------------------------------
--- Mode tab: the herdr spaces with a live terminal; adds a tab to one
-
--- Spaces in the order their first terminal appears in `hc ls`.
-local function spaces_of(panes: { Pane }): { Space }
-	local ordered = table.clone(panes)
-	table.sort(ordered, function(a, b)
-		return a.index < b.index
-	end)
-	local out: { Space } = {}
-	local by_id: { [string]: Space } = {}
-	local seen: { [string]: { [string]: boolean } } = {}
-	for _, p in ordered do
-		local id = p.space_id
-		if id then
-			local sp = by_id[id]
-			if not sp then
-				sp = { id = id, name = p.space, cwd = p.cwd, tabs = 0 }
-				by_id[id] = sp
-				seen[id] = {}
-				table.insert(out, sp)
-			end
-			if sp.cwd == "" then
-				sp.cwd = p.cwd
-			end
-			if not seen[id][p.tab] then
-				seen[id][p.tab] = true
-				sp.tabs += 1
-			end
-		end
-	end
-	return out
-end
-
-local function tab_rows(s: State): { Row }
-	local out: { Row } = {}
-	for _, sp in spaces_of(s.panes) do
-		if matches(s.query, sp.name, sp.cwd) then
-			local bits = { t("space.tabs", { count = sp.tabs }) }
-			if sp.cwd ~= "" then
-				table.insert(bits, short_path(sp.cwd))
-			end
-			table.insert(out, {
-				id = sp.id,
-				item = {
-					id = sp.id,
-					label = sp.name,
-					detail = table.concat(bits, "  ·  "),
-					icon = "folder",
-					hits = hits(sp.name, s.query),
-				},
-			})
-		end
-	end
-	return out
-end
-
-MODES.tab = {
-	icon = "folder",
-	primary = "action.add_tab",
-	launches = true,
-	enter = load_panes,
-	rows = tab_rows,
-	activate = function(s: State, id: string)
-		for _, sp in spaces_of(s.panes) do
-			if sp.id == id then
-				choose_launch(s, if sp.cwd ~= "" then sp.cwd else s.dir, sp.id, sp.name)
-			end
-		end
-	end,
-	-- Any space, when the last step is skipped.
-	opens_pane = function(s: State, _sel: Row): boolean
-		return skips_launch(s)
-	end,
-	-- Terminals, but none in a space.
-	sheet = function(s: State, props: { [string]: any }, rows: { Row })
-		if not s.loading and not s.err and #s.panes > 0 and #rows == 0 and s.query == "" then
-			props.empty = t("space.none")
-		end
-	end,
-}
-
----------------------------------------------------------------------------
--- Mode launch: the last step of New space / New tab, a plain shell or an
--- Agent CLI found on this host. Its state is `s.launch`, set by
--- choose_launch: where the new terminal starts, and the mode it came from.
-
--- The plain terminal, then the Agent CLIs found, then while detection runs
--- or after it failed, a disabled row saying so.
-local function launch_rows(s: State): { Row }
-	local out: { Row } = {}
-	local shell = t("launch.terminal")
-	if matches(s.query, shell) then
-		table.insert(out, {
-			id = "@shell",
-			item = { id = "@shell", label = shell, detail = t("launch.terminal_detail"), icon = "terminal", hits = hits(shell, s.query) },
-		})
-	end
-	for _, f in s.clis or {} do
-		if matches(s.query, f.cli.name, f.command) then
-			local id = "cli:" .. f.command
-			local item: { [string]: any } = {
-				id = id,
-				label = f.cli.name,
-				detail = f.command .. "  ·  " .. short_path(f.path),
-				hits = hits(f.cli.name, s.query),
-			}
-			-- As a pane's row: the logo when Tern has one, else the sparkle.
-			if f.cli.icon then
-				item.mark = { text = f.command, icon = f.cli.icon }
-			else
-				item.icon = "sparkle"
-			end
-			table.insert(out, { id = id, item = item })
-		end
-	end
-	if s.query == "" and (s.clis_failed or s.clis == nil) then
-		local key = if s.clis_failed then "launch.failed" else "launch.detecting"
-		table.insert(out, {
-			id = "@status",
-			item = { id = "@status", label = t(key), icon = "sparkle", disabled = t(key .. "_reason") },
-		})
-	end
-	return out
-end
-
-local function starts(id: string): boolean
-	return id == "@shell" or string.sub(id, 1, 4) == "cli:"
-end
-
-MODES.launch = {
-	icon = "sparkle",
-	primary = "action.open",
-	step = true,
-	rows = launch_rows,
-	activate = function(s: State, id: string)
-		local l = s.launch
-		if l and starts(id) then
-			local command = if id == "@shell" then nil else string.sub(id, 5)
-			act(s, { kind = "start", dir = l.dir, space = l.space, command = command })
-		end
-	end,
-	-- Back to the folder, or the space list, as it was.
-	back = function(s: State): boolean
-		if s.launch then
-			set_mode(s, s.launch.from)
-			return true
-		end
-		return false
-	end,
-	opens_pane = function(_s: State, sel: Row): boolean
-		return starts(sel.id)
-	end,
-	sheet = function(s: State, props: { [string]: any }, _rows: { Row })
-		local l = s.launch
-		if l then
-			props.title = t("sheet.launch_title_" .. (if l.from == "tab" then "tab" else "space"))
-			props.subtitle = if l.name then l.name .. "  ·  " .. short_path(l.dir) else short_path(l.dir)
-		end
-	end,
-}
+MODES.home = require("./mode_home")(tern, host)
+MODES.pick = require("./mode_pick")(tern, host)
+MODES.space = require("./mode_space")(tern, host)
+MODES.tab = require("./mode_tab")(tern, host)
+MODES.launch = require("./mode_launch")(tern, host)
 
 ---------------------------------------------------------------------------
 -- Actions, for any mode

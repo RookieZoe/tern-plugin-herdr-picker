@@ -1,15 +1,2 @@
-plugin/host.luau: TypeError: Cannot call a value of type {Found} in union:
-plugin/host.luau: TypeError: Expected this to be 'I18nArgs?', but got '{| count: number |}'
-plugin/host.luau: TypeError: Expected this to be 'I18nArgs?', but got '{| count: number |}'
-plugin/host.luau: TypeError: Expected this to be 'I18nArgs?', but got '{| err: string |}'
-plugin/host.luau: TypeError: Expected this to be 'I18nArgs?', but got '{| err: string |}'
-plugin/host.luau: TypeError: Expected this to be 'I18nArgs?', but got '{| path: string |}'
-plugin/host.luau: TypeError: Expected this to be 'I18nArgs?', but got '{| path: string |}'
-plugin/host.luau: TypeError: Expected this to be 'I18nArgs?', but got '{| path: string |}'
-plugin/host.luau: TypeError: Expected this to be 'I18nArgs?', but got '{| tab: string |}'
-plugin/host.luau: TypeError: Expected this to be 'Space', but got 'nil'
-plugin/host.luau: TypeError: Expected this to be 'boolean', but got 'true?'
-plugin/host.luau: TypeError: Expected this to be 'boolean', but got 'true?'
-plugin/host.luau: TypeError: Expected this to be '{ key: string, name: string, panes: {Pane} }', but got 'nil'
 plugin/host.luau: TypeError: Function only returns 1 value, but 2 are required here
 plugin/window.luau: TypeError: Expected this to be 'I18nArgs?', but got '{| address: string |}'

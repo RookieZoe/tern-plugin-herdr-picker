@@ -9,8 +9,8 @@
 #
 # Run from the repo root (tests/check.sh does).
 
-# Keys host.luau builds by joining strings, so no literal names them:
-#   home.<row>, home.<row>_detail        HOME_ROWS
+# Keys plugin/ builds by joining strings, so no literal names them:
+#   home.<row>, home.<row>_detail        HOME_ROWS in mode_home.luau
 #   sheet.<mode>_placeholder / _noun     the sheet of each mode
 #   sheet.launch_title_<from>            the last step's title
 #   <key>_reason                         a disabled row's reason
