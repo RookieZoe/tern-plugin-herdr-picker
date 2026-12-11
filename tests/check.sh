@@ -4,6 +4,8 @@
 #   2. plugin/, the package Tern installs, holds only package files
 #   2b. tests/fixtures/ (recorded output, the repo is public) names no home
 #      folder but `me`, nor (outside CI) this machine's user or host name
+#   2c. tests/locale-keys.sh: the locale files share their keys, and every key
+#      the code names exists and every key is used
 #   3. luau-analyze type-checks the tests
 #   4. tests/typecheck-plugin.sh: luau-lsp type-checks plugin/ against Tern's API
 #      (luau-analyze can't load types/tern.d.luau), failing on new errors only
@@ -101,6 +103,7 @@ analyze() {
 step "--!strict" strict
 step "package contents" package
 step "fixtures scrubbed" fixtures
+step "locale keys" sh tests/locale-keys.sh
 step "luau-analyze" analyze
 step "luau-lsp (plugin/)" sh tests/typecheck-plugin.sh
 step "tests" sh tests/run.sh

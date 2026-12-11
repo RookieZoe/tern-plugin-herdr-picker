@@ -13,3 +13,7 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
 
 Edit the "Label in our tracker" column to match whatever vocabulary you actually use.
+
+## Ready means settled
+
+`ready-for-agent` means nothing is left for the owner to decide. A ticket that still names an open question ("to settle first", "open decision") gets `needs-info` until the question is answered in the ticket, then `ready-for-agent`. An agent handed a `ready-for-agent` ticket that still has one asks before coding.
