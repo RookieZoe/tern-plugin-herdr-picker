@@ -12,6 +12,7 @@
 # Install: https://github.com/JohnnyMorganz/luau-lsp/releases
 
 cd "$(dirname "$0")/.." || exit 2
+. tests/lib/files.sh
 
 if ! command -v luau-lsp >/dev/null 2>&1; then
 	echo "luau-lsp not found: see https://github.com/JohnnyMorganz/luau-lsp/releases" >&2
@@ -25,7 +26,7 @@ trap 'rm -f "$current"' EXIT
 # One line per error: its first line, "file(line,col): message" → "file: message".
 # shellcheck disable=SC2046 # one path per word
 luau-lsp analyze --platform standard --definitions=@tern=types/tern.d.luau \
-	$(git ls-files 'plugin/*.luau') 2>&1 |
+	$(files 'plugin/*.luau') 2>&1 |
 	grep -E '^plugin/[^(]+\([0-9]+,[0-9]+\): ' |
 	sed -E 's/\([0-9]+,[0-9]+\)//' | LC_ALL=C sort >"$current"
 

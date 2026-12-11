@@ -24,3 +24,7 @@ One view inside a Space, showing one or more Terminals.
 **Split**
 A Tern pane the plugin opens to show a Terminal, beside the focused one.
 _Avoid_: pane (ambiguous between Tern, Herdr and herdr-core)
+
+**Link**
+The `tern-herdr-picker:` URL the block sends to ask the window half for a Split: attach a Terminal, or start one and attach. The only protocol between the halves; `plugin/link.luau` encodes and decodes it, and decode refuses any parameter of the wrong shape, since the route builds the Split's command line from it.
+_Avoid_: URL (for this thing)
