@@ -40,9 +40,11 @@ A shared module in `plugin/` is a factory that takes `tern` and returns the modu
 `tests/lib/tern_stub.luau` (`runtime.os`, `getenv`, `json`). Why:
 [docs/adr/0002-shared-modules-take-tern.md](docs/adr/0002-shared-modules-take-tern.md).
 
-`luau-analyze tests/lib/*.luau tests/fixtures/*.luau tests/*.test.luau` type-checks the tests.
-It can't check `host.luau` or `window.luau`: as of luau 0.749 it has no option to load
-`tern.d.luau`, so use luau-lsp for those.
+`tests/check.sh` runs everything the pre-commit hook and CI run: the tests, `luau-analyze` on
+the tests, `--!strict` on every `.luau` file, and `plugin/` holding only package files. Turn the
+hook on once per clone with `git config core.hooksPath .githooks`; it also refuses a staged
+`README.md` without its `README.zh-CN.md`. `luau-analyze` can't check `host.luau` or
+`window.luau`: as of luau 0.749 it has no option to load `tern.d.luau`, so use luau-lsp for those.
 
 ## License
 

@@ -1,0 +1,24 @@
+#!/bin/sh
+# Turn on once per clone: git config core.hooksPath .githooks
+# Runs tests/check.sh, and makes a README.md change come with its
+# README.zh-CN.md (AGENTS.md). When the Chinese text truly needs no change,
+# commit with --no-verify.
+
+cd "$(git rev-parse --show-toplevel)" || exit 2
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+missing=0
+for f in $staged; do
+	case "$f" in
+	README.md | */README.md)
+		zh="${f%README.md}README.zh-CN.md"
+		if ! printf '%s\n' "$staged" | grep -qx "$zh"; then
+			echo "pre-commit: $f is staged but $zh isn't; carry the change into it"
+			missing=1
+		fi
+		;;
+	esac
+done
+[ "$missing" -eq 0 ] || exit 1
+
+exec sh tests/check.sh

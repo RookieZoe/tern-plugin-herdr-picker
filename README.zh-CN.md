@@ -38,8 +38,11 @@ tests/run.sh tests/tern_stub.test.luau
 其中 `stub` 是 `tests/lib/tern_stub.luau` 提供的替身（`runtime.os`、`getenv`、`json`）。
 原因见 [docs/adr/0002-shared-modules-take-tern.md](docs/adr/0002-shared-modules-take-tern.md)（英文）。
 
-`luau-analyze tests/lib/*.luau tests/fixtures/*.luau tests/*.test.luau` 可以对测试做类型检查。
-它查不了 `host.luau` 和 `window.luau`：luau 0.749 还没有加载 `tern.d.luau` 的选项，这两个文件请用 luau-lsp 检查。
+`tests/check.sh` 会跑 pre-commit 钩子和 CI 跑的全部检查：测试、对测试跑 `luau-analyze`、每个 `.luau`
+文件都以 `--!strict` 开头、`plugin/` 里只放插件包的文件。每个克隆执行一次
+`git config core.hooksPath .githooks` 即可启用钩子；如果只暂存了 `README.md` 而没有暂存对应的
+`README.zh-CN.md`，钩子会拒绝提交。`luau-analyze` 查不了 `host.luau` 和 `window.luau`：luau 0.749
+还没有加载 `tern.d.luau` 的选项，这两个文件请用 luau-lsp 检查。
 
 ## 许可证
 
