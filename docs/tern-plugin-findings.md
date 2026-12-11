@@ -126,6 +126,9 @@ Checked on macOS with Tern 0.9.35, 2026-11-25/26, first with a throwaway probe p
   `tern split <cx.pane> right --json -- <cmd>` from the host half, then `cx:exit(0)`: the new pane
   takes over the closed block's slot. `tern split` leaves the focus where it was, so the block then
   runs `tern focus <doc.block>` (the `block` field of the `--json` reply).
+- A block whose program exits non-zero stays open, marked exited, and Tern notifies; only a zero
+  exit closes it (seen 2026-12-11, Tern 0.9.51). So a Split's command that waits for Enter after
+  an error exits 0, or Enter only brings the notification and the Split needs ⌘W.
 - Call `cx:exit(0)` before `tern focus`: a closing block hands the focus to a neighbour, and that can
   land after the focus call. A process `tern.process.run` started keeps running, and its callback
   still runs, after the block that started it has closed (the VM owns it).
