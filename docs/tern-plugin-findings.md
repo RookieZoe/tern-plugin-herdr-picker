@@ -509,6 +509,27 @@ What the docs alone got wrong:
 - Start helpers with `--no-parent` when the caller is itself an agent in an hc terminal, or their
   exit notes are typed into the caller.
 
+## Modules (require)
+
+Checked against Tern 0.9.51 with a probe plugin; details in
+[research/tern-require.md](research/tern-require.md).
+
+- `require("./x")` works in both halves. Paths are relative to the requiring file; write them
+  without the extension (`./x.luau` fails). `./x` finds `x.luau`, `x.lua` or `x/init.luau`
+  (`init.lua`); two matches are an error. `../` stops at the package root, and `.luaurc` aliases
+  and bare names (`require("x")`) fail. `require("tern")` returns the global `tern`.
+- Unlike the `luau` CLI, the entry and every module share one global environment per VM: a module
+  sees the global `tern` and the requirer's globals. ADR 0002's factory (`require("./x")(tern)`)
+  works anyway; it is there for the tests.
+- A module runs once per VM and every requirer gets the same cached value. For a factory that is
+  the function, so each `(tern)` call builds a new instance: build a stateful module once per entry
+  and pass it on. Host and window halves never share a module. A reload builds fresh VMs, so edits
+  to modules take effect at once.
+- Compiling a module doesn't count against the Lua budget; running its top-level code does, under
+  the budget of the call that requires it (`load`: 2 s host, 50 ms window).
+- `tern plugin install` copies the whole package folder (minus `.git`), so modules in `plugin/`
+  ship.
+
 ## Testing a plugin
 
 - `tern plugin install <dir> --force` replaces an installed copy; `tern plugin link <dir>` uses the
