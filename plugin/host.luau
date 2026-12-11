@@ -29,10 +29,10 @@ local WINDOWS = tern.runtime.os == "windows"
 local HOME = tern.getenv("HOME") or tern.getenv("USERPROFILE") or ""
 
 -- The command a Split runs, and reading it back from `tern ls`.
-local SplitCommand = require("./split_command")
-local split_command = SplitCommand(tern)
--- The `tern-herdr-picker:` link the window half's route reads.
-local link = require("./link")(tern)
+local split_command = require("./split_command")(tern)
+-- What Enter does: a link, `tern split`, focus or a toast.
+local SplitPlan = require("./split_plan")
+local split_plan = SplitPlan(tern)
 -- `hc ls`, terminal.list and `tern ls` joined into the Terminals listed.
 local TerminalList = require("./terminal_list")
 local terminal_list = TerminalList(tern)
@@ -176,7 +176,7 @@ type State = {
 	clis: { Found }?, -- the Agent CLIs installed here; nil until detected
 	clis_failed: boolean, -- detection failed: only the plain terminal is offered
 	launch: Launch?, -- launch: what the chosen row starts
-	busy: boolean, -- a `tern split` is running; keys and clicks wait
+	busy: boolean, -- a `tern ls` or `tern split` for Enter is running; keys and clicks wait
 	cx: BlockCx,
 }
 
@@ -600,13 +600,15 @@ end
 ---------------------------------------------------------------------------
 -- Opening a terminal in a split
 --
--- One way: the Split's own command (split_command) attaches to a Terminal, or
--- starts one and attaches. The host only chooses who splits. In a glimpse the
--- window does, from a link sent while the key or click is being handled:
--- sent later, from a process callback, it would reach every window attached
--- to this host, and each would open a pane (docs/tern-plugin-findings.md), so
--- nothing async sits between Enter and `cx:open`. In a block of its own,
--- `tern split` splits the block, so the Split takes its place.
+-- split_plan decides what Enter does (see its header for why a glimpse never
+-- waits); this section carries the plan out.
+
+-- Fetches fresh random hex for the next new space / tab into `s.ids`.
+local function refresh_ids(s: State)
+	random_hex(function(hex)
+		s.ids = hex
+	end)
+end
 
 -- Focuses block `block` through the `tern` CLI.
 local function focus(tern_exe: string, block: string)
@@ -617,140 +619,64 @@ local function focus(tern_exe: string, block: string)
 	end, block)
 end
 
--- Splits the target pane, this block unless `target=` named another,
--- through the `tern` CLI with `request`'s command, then closes this block, so
--- the new pane takes its place, and focuses the new pane. A failure leaves
--- the block open with a toast.
-local function split_target(s: State, tern_exe: string, hc: string, request: SplitCommand.Request, cwd: string)
-	local argv = { tern_exe, "split", s.target, "right", "--json" }
-	if cwd ~= "" then
-		table.insert(argv, "--cwd")
-		table.insert(argv, cwd)
-	end
-	table.insert(argv, "--")
-	for _, a in split_command.argv(request, hc, split_command.shell(hc)) do
-		table.insert(argv, a)
-	end
-	log("split", request.kind, s.target)
-	s.busy = true
-	run(argv, nil, function(ok, out, err)
-		s.busy = false
-		if not ok then
-			log("tern split failed", err)
-			s.cx:toast("error", t("error.split_failed"), err)
-			s.cx:render()
-			return
-		end
-		local okj, doc = pcall(tern.json.decode, out)
-		local block = if okj and type(doc) == "table" and type(doc.block) == "number" then tostring(doc.block) else nil
-		-- Close this block first, so its closing doesn't move the focus.
-		s.cx:exit(0)
-		if block then
-			focus(tern_exe, block)
-		end
-	end, s.target)
-end
-
--- Opens a Split running `request`'s command, as the block's last act, or
--- leaves the block open with a toast. The link names no pane id of this
--- host's: a window attached to this host numbers panes differently, so only
--- the window's own `beside` goes in it. This host's `hc` path goes along,
--- since the Split's command runs here.
-local function open_split(s: State, request: SplitCommand.Request, cwd: string)
-	local hc = split_command.hc_bin()
-	if not hc then
-		s.cx:toast("error", t("error.no_hc_toast"), t("error.no_hc_hint"))
-		return
-	end
-	if not s.beside then
-		local tern_exe = tern_bin()
-		if not tern_exe then
-			s.cx:toast("error", t("error.no_tern"))
-			return
-		end
-		split_target(s, tern_exe, hc, request, cwd)
-		return
-	end
-	local url = link.encode({
-		request = request,
-		cwd = if request.kind == "attach" and cwd ~= "" then cwd else nil,
-		hc = hc,
-		beside = tonumber(s.beside),
+-- Carries out the plan for `intent`, the block's last act unless it toasts.
+-- `fresh`: the `tern ls` a `refresh` plan asked for, as attached blocks.
+-- `s.ids` stay until the block closes: a Split that fails to open never ran
+-- `hc run`.
+local function act(s: State, intent: SplitPlan.Intent, fresh: { [string]: number }?)
+	local tern_exe = tern_bin()
+	local p = split_plan.plan(intent, {
+		hc = split_command.hc_bin(),
+		tern = tern_exe,
+		ids = s.ids,
+		beside = if s.beside then tonumber(s.beside) else nil,
 		side = if s.side == "down" then "down" else "right",
 		win = s.win,
+		target = s.target,
+		attached = fresh or s.attached,
+		fresh = fresh ~= nil,
 	})
-	log("open by link", url)
-	s.cx:open(url)
-	s.cx:exit(0)
-end
-
--- Closes this block and focuses `existing`, the block already running
--- `hc attach` on `address`. Closing first, so its closing doesn't take the
--- focus back; the process outlives the block.
-local function focus_existing(s: State, tern_exe: string, address: string, existing: number)
-	log("already open", address, "in", existing)
-	s.cx:exit(0)
-	focus(tern_exe, tostring(existing))
-end
-
--- Opens a Split attached to `address`, or focuses the block already running
--- `hc attach` on it. In a glimpse that is judged by the list's own `tern ls`
--- (nothing async before the link); in a block of its own, by asking Tern
--- afresh, since the block may have closed since the list was drawn and
--- `tern split` doesn't broadcast.
-local function open_pane(s: State, address: string, cwd: string)
-	local tern_exe = tern_bin()
-	local request: SplitCommand.Request = { kind = "attach", address = address }
-	if not tern_exe then
-		open_split(s, request, cwd)
-	elseif s.beside then
-		local existing = s.attached[address]
-		if existing then
-			focus_existing(s, tern_exe, address, existing)
-		else
-			open_split(s, request, cwd)
+	if p.kind == "toast" then
+		s.cx:toast("error", t(p.message), if p.hint then t(p.hint) else nil)
+		if not s.ids then
+			refresh_ids(s)
 		end
-	else
+	elseif p.kind == "refresh" then
 		s.busy = true
 		load_tern_ls(s, function(out)
 			s.busy = false
-			local existing = terminal_list.attached(out, s.panes)[address]
-			if existing then
-				focus_existing(s, tern_exe :: string, address, existing)
-			else
-				open_split(s, request, cwd)
+			act(s, intent, terminal_list.attached(out, s.panes))
+		end)
+	elseif p.kind == "focus" then
+		-- Close this block first, so its closing doesn't take the focus back;
+		-- the process outlives the block.
+		log("already open in", p.block)
+		s.cx:exit(0)
+		focus(tern_exe :: string, p.block)
+	elseif p.kind == "link" then
+		log("open by link", p.url)
+		s.cx:open(p.url)
+		s.cx:exit(0)
+	elseif p.kind == "split" then
+		log("split", intent.kind, s.target)
+		s.busy = true
+		run(p.argv, nil, function(ok, out, err)
+			s.busy = false
+			if not ok then
+				log("tern split failed", err)
+				s.cx:toast("error", t("error.split_failed"), err)
+				s.cx:render()
+				return
 			end
-		end)
+			local okj, doc = pcall(tern.json.decode, out)
+			local block = if okj and type(doc) == "table" and type(doc.block) == "number" then tostring(doc.block) else nil
+			-- Close this block first, so its closing doesn't move the focus.
+			s.cx:exit(0)
+			if block then
+				focus(tern_exe :: string, block)
+			end
+		end, s.target)
 	end
-end
-
--- Starts a shell in `dir` under `space` and a tab the Herdr app doesn't know
--- yet, in a new Split whose command starts it (split_command's start
--- request). Without `space`, a fresh id makes a new space (docs/adr/0001).
--- Ids are "sp"/"tb" .. 32 hex digits, the shape of the Herdr app's own, from
--- `s.ids`, fetched when the block opened and kept until it closes (a Split
--- that fails to open never ran `hc run`); the Terminal's name comes from the
--- tab id's digits, unique among live terminals as the id is. With `command`
--- (an Agent CLI's), it is typed into the new shell, so quitting the agent
--- leaves the shell in that folder. A failed `hc run` shows in the Split.
-local function start_shell(s: State, dir: string, space: string?, command: string?)
-	local hex = s.ids
-	if not hex then
-		s.cx:toast("error", t("error.no_id"))
-		-- Try again for the next Enter.
-		random_hex(function(h)
-			s.ids = h
-		end)
-		return
-	end
-	open_split(s, {
-		kind = "start",
-		name = split_command.name(string.sub(hex, 33)),
-		cwd = dir,
-		space = space or ("sp" .. string.sub(hex, 1, 32)),
-		tab = "tb" .. string.sub(hex, 33, 64),
-		run = command,
-	}, dir)
 end
 
 -- A folder for a new space, or a space to add a tab to, has been chosen: on
@@ -758,7 +684,7 @@ end
 -- known to have no Agent CLI skips it and starts the shell at once.
 local function choose_launch(s: State, dir: string, space: string?, name: string?)
 	if s.clis and #s.clis == 0 then
-		start_shell(s, dir, space, nil)
+		act(s, { kind = "start", dir = dir, space = space })
 		return
 	end
 	s.launch = { dir = dir, space = space, name = name, from = s.mode }
@@ -1125,7 +1051,7 @@ local function activate(s: State, id: string?)
 		end
 		local p = find_pane(s, id)
 		if p then
-			open_pane(s, p.address, p.cwd)
+			act(s, { kind = "attach", address = p.address, cwd = p.cwd })
 		end
 	elseif s.mode == "launch" then
 		local l = s.launch
@@ -1133,9 +1059,9 @@ local function activate(s: State, id: string?)
 			return
 		end
 		if id == "@shell" then
-			start_shell(s, l.dir, l.space, nil)
+			act(s, { kind = "start", dir = l.dir, space = l.space })
 		elseif string.sub(id, 1, 4) == "cli:" then
-			start_shell(s, l.dir, l.space, string.sub(id, 5))
+			act(s, { kind = "start", dir = l.dir, space = l.space, command = string.sub(id, 5) })
 		end
 	elseif s.mode == "space" then
 		if id == "@use" then
@@ -1357,9 +1283,7 @@ tern.block.define("herdr", {
 		-- Early, so the last step of New space / New tab is ready by then.
 		if mode ~= "pick" then
 			detect_clis(s)
-			random_hex(function(hex)
-				s.ids = hex
-			end)
+			refresh_ids(s)
 		end
 		return s
 	end,
