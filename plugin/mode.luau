@@ -11,18 +11,16 @@
 
 local TerminalList = require("./terminal_list")
 local SplitPlan = require("./split_plan")
+local Programs = require("./programs")
 
 export type Pane = TerminalList.Terminal
 
 -- A Windows drive, as the New space browser lists them above the drive roots.
 export type Drive = { root: string, kind: string, ready: boolean, label: string }
 
--- An Agent CLI: `commands` are the names a new terminal can start it by,
--- tried in order; `aliases` only name it when it runs.
-export type AgentCli = { name: string, icon: string?, commands: { string }, aliases: { string }? }
-
--- An Agent CLI found on this host: the command that starts it, and where.
-export type Found = { cli: AgentCli, command: string, path: string }
+-- An Agent CLI, and one found on this host (programs.luau).
+export type AgentCli = Programs.AgentCli
+export type Found = Programs.Found
 
 -- The last step of New space / New tab: where the new terminal starts, and
 -- the mode Esc goes back to.

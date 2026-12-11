@@ -12,7 +12,7 @@ A Terminal that reports an agent status, or whose Program is a known AI coding C
 _Avoid_: agent pane
 
 **Agent CLI**
-An AI coding CLI installed on the machine (`claude`, `codex`, `agy`), which a new Terminal can be started with instead of a plain shell. Not a Terminal: once started, the Terminal running it is an Agent.
+An AI coding CLI installed on the machine (`claude`, `codex`, `agy`), which a new Terminal can be started with instead of a plain shell. Not a Terminal: once started, the Terminal running it is an Agent. The Agent CLIs offered, the Programs that count as Agents, and the lookup that finds the installed ones are in `plugin/programs.luau`.
 _Avoid_: agent (for this thing)
 
 **Space**

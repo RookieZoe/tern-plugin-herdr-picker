@@ -8,10 +8,7 @@ local fixture = require("./fixtures/terminal_list")
 local TerminalList = require("../plugin/terminal_list")
 local terminal_list = TerminalList(stub())
 
-local KNOWN_AGENTS: { [string]: boolean } = { claude = true, codex = true, agy = true, antigravity = true, omp = true }
-local function known_agent(program: string): boolean
-	return KNOWN_AGENTS[program] == true
-end
+local known_agent = require("../plugin/programs")(stub()).is_agent
 
 local function join(): TerminalList.List
 	local l = terminal_list.join({ ls = fixture.ls, list = fixture.list, tern_ls = fixture.tern_ls }, known_agent)

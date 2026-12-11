@@ -44,95 +44,13 @@ local split_plan = SplitPlan(tern)
 -- `hc ls`, terminal.list and `tern ls` joined into the Terminals listed.
 local TerminalList = require("./terminal_list")
 local terminal_list = TerminalList(tern)
+-- The programs known (Agent or tool, and their icons) and the Agent CLI lookup.
+local programs = require("./programs")(tern)
 
 local t = mode.t
 
--- Known programs, by command name (and the name an agent reports for itself
--- in its status): whether it is an agent CLI, and the Tern icon its row shows
--- (none: the plain sparkle). Only Tern's own icon names: the picker can't
--- draw a plugin's images (docs/tern-plugin-findings.md). Aliases follow the
--- Herdr app's programs.json. Anything not listed is a plain terminal.
-type Known = { agent: boolean, icon: string? }
-
-local PROGRAMS: { [string]: Known } = {}
-
-local function known(agent: boolean, icon: string?, names: { string })
-	for _, n in names do
-		PROGRAMS[n] = { agent = agent, icon = icon }
-	end
-end
-
--- Agent CLIs, in the order the last step of New space / New tab lists them.
--- `commands` are the names a new terminal can start it by, tried in order;
--- `aliases` only name it when it runs (`cursor`, `antigravity`, `kiro` and
--- `qoder` are also the editors' own launchers, so they are never started).
--- omp, Tern's own agent, comes first.
-type AgentCli = Mode.AgentCli
-
-local AGENT_CLIS: { AgentCli } = {
-	{ name = "omp", icon = "app-omp", commands = { "omp" } },
-	{ name = "Claude Code", icon = "provider-anthropic", commands = { "claude", "claude-code" } },
-	{ name = "Codex", icon = "provider-openai-codex", commands = { "codex" } },
-	{ name = "Gemini CLI", icon = "provider-gemini", commands = { "gemini", "gemini-cli" } },
-	{ name = "GitHub Copilot CLI", icon = "provider-github-copilot", commands = { "copilot", "github-copilot" } },
-	{ name = "Cursor CLI", icon = "provider-cursor", commands = { "cursor-agent" }, aliases = { "cursor" } },
-	{ name = "OpenCode", icon = "provider-opencode", commands = { "opencode" } },
-	{ name = "Kimi Code", icon = "provider-kimi-code", commands = { "kimi", "kimi-cli", "kimi-code" } },
-	{ name = "Qwen Code", icon = "provider-qwen-portal", commands = { "qwen", "qwen-code" } },
-	{ name = "Grok CLI", icon = "provider-xai", commands = { "grok", "grok-cli" } },
-	{ name = "Antigravity", icon = "provider-google-antigravity", commands = { "agy" }, aliases = { "antigravity" } },
-	{ name = "Devin", icon = "provider-devin", commands = { "devin" } },
-	{ name = "Kilo Code", icon = "provider-kilo", commands = { "kilo", "kilocode", "kilo-code" } },
-	{ name = "Hermes Agent", icon = "app-hermes", commands = { "hermes" } },
-	{ name = "Pi", icon = "pi-mark", commands = { "pi" } },
-	{ name = "Amp", commands = { "amp" } },
-	{ name = "Crush", commands = { "crush" } },
-	{ name = "Qoder CLI", commands = { "qodercli" }, aliases = { "qoder" } },
-	{ name = "Droid", commands = { "droid" } },
-	{ name = "Aider", commands = { "aider" } },
-	{ name = "Auggie", commands = { "auggie" } },
-	{ name = "Cline", commands = { "cline" } },
-}
-
-for _, a in AGENT_CLIS do
-	known(true, a.icon, a.commands)
-	known(true, a.icon, a.aliases or {})
-end
--- Agents recognised when they run but never offered: `ollama` serves models
--- rather than coding, and bare `goose` and `kiro-cli` print their help
--- instead of starting a session.
-known(true, "provider-ollama", { "ollama" })
-known(true, nil, { "goose", "kiro", "kiro-cli" })
--- Tools
-known(false, "app-vim", { "vim", "nvim", "vi" })
-known(false, "app-helix", { "hx", "helix" })
-known(false, "app-emacs", { "emacs" })
-known(false, "app-docker", { "docker", "lazydocker" })
-known(false, "mi-git", { "git", "lazygit", "tig", "gitui" })
-known(false, "app-htop", { "htop", "top" })
-known(false, "app-btop", { "btop" })
-known(false, "app-node", { "node" })
-known(false, "mi-npm", { "npm", "npx" })
-known(false, "mi-pnpm", { "pnpm" })
-known(false, "mi-yarn", { "yarn" })
-known(false, "app-bun", { "bun", "bunx" })
-known(false, "app-deno", { "deno" })
-known(false, "app-python", { "python", "python3", "ipython", "uv", "uvx" })
-known(false, "app-rust", { "cargo", "rustc" })
-known(false, "app-go", { "go" })
-known(false, "app-ruby", { "ruby", "irb" })
-known(false, "app-java", { "java" })
-known(false, "mi-lua", { "lua", "luajit" })
-known(false, "mi-kubernetes", { "kubectl", "k9s" })
-known(false, "mi-helm", { "helm" })
-known(false, "mi-terraform", { "terraform", "tofu" })
-known(false, "mi-makefile", { "make" })
-known(false, "mi-database", { "psql", "mysql", "sqlite3", "redis-cli", "mongosh" })
-known(false, "server", { "ssh", "mosh" })
-
 type State = Mode.State
 type Row = Mode.Row
-type Found = Mode.Found
 
 ---------------------------------------------------------------------------
 -- Small helpers
@@ -224,62 +142,22 @@ local function random_hex(cb: (hex: string?) -> ())
 end
 
 -- Finds the Agent CLIs installed on this host, into `s.clis` (or sets
--- `s.clis_failed`), then renders. It asks through `hc exec`, so the lookup
--- uses herdr-core's PATH, the one the new terminal gets, not the daemon's
--- bare system PATH. One line per command found: name, tab, path.
+-- `s.clis_failed`), then renders. The lookup and reading its output are
+-- programs.luau's.
 local function detect_clis(s: State)
 	local hc = split_command.hc_bin()
 	if not hc then
 		s.clis_failed = true
 		return
 	end
-	local names: { string } = {}
-	for _, a in AGENT_CLIS do
-		for _, c in a.commands do
-			table.insert(names, c)
-		end
-	end
-	local argv: { string }
-	if WINDOWS then
-		-- `-Command` exits 1 when its last statement failed, and a name not
-		-- found fails Get-Command, hence the closing `exit 0`.
-		argv = {
-			hc, "exec", "powershell.exe", "-NoProfile", "-Command",
-			"foreach ($c in @('" .. table.concat(names, "','") .. "')) { "
-				.. "$p = Get-Command $c -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; "
-				.. "if ($p) { $c + [char]9 + $p.Source } }; exit 0",
-		}
-	else
-		argv = { hc, "exec", "/bin/sh", "-c",
-			[[for c do p=$(command -v "$c") && printf '%s\t%s\n' "$c" "$p"; done; exit 0]], "sh" }
-		for _, c in names do
-			table.insert(argv, c)
-		end
-	end
-	run(argv, nil, function(ok, out, err)
+	run(programs.lookup_argv(hc, WINDOWS), nil, function(ok, out, err)
 		if not ok then
 			log("agent CLI detection failed", err)
 			s.clis_failed = true
 			s.cx:render()
 			return
 		end
-		local where: { [string]: string } = {}
-		for line in string.gmatch(out, "[^\r\n]+") do
-			local c, p = string.match(line, "^(%S+)\t(.+)$")
-			if c and p then
-				where[c] = trim(p)
-			end
-		end
-		local found: { Found } = {}
-		for _, a in AGENT_CLIS do
-			for _, c in a.commands do
-				if where[c] then
-					table.insert(found, { cli = a, command = c, path = where[c] })
-					break
-				end
-			end
-		end
-		s.clis = found
+		s.clis = programs.parse_lookup(out)
 		s.cx:render()
 	end)
 end
@@ -329,10 +207,7 @@ local function load_panes(s: State)
 			return
 		end
 		s.loading = false
-		local l = terminal_list.join({ ls = ls_out, list = list_out, tern_ls = tern_ls_out }, function(program)
-			local k = PROGRAMS[program]
-			return k ~= nil and k.agent
-		end)
+		local l = terminal_list.join({ ls = ls_out, list = list_out, tern_ls = tern_ls_out }, programs.is_agent)
 		if not l then
 			s.err = t("error.hc_ls_unreadable")
 		else
@@ -547,10 +422,7 @@ local host: Mode.Host = {
 	load_drives = load_drives,
 	choose_launch = choose_launch,
 	act = act,
-	icon_of = function(program: string): string?
-		local k = PROGRAMS[program]
-		return if k then k.icon else nil
-	end,
+	icon_of = programs.icon_of,
 }
 
 MODES.home = require("./mode_home")(tern, host)
