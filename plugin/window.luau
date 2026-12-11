@@ -150,6 +150,63 @@ local function attach_command(address: string, from_host: string?): string
 	return bin .. " attach " .. address
 end
 
+-- New space / New tab, started by the pane it opens: the block sends its
+-- link while it handles the key or click, so only this window gets it, and
+-- `hc run` can't have answered by then. The pane starts the terminal under a
+-- name (`hp-<hex>`) the block chose, types the Agent CLI's command into it
+-- when there is one, then attaches. Args: hc, name, cwd, space, tab, command.
+local START = [[n="$1"
+"$0" run --bg --keep --no-parent --name "$n" --cwd "$2" --label "herdr.space=$3" --label "herdr.tab=$4" >/dev/null || {
+	printf '\nhc run failed; press Enter to close. '; read _; exit 1; }
+[ -z "$5" ] || "$0" send "$n" "$5" >/dev/null
+printf '\033]7501;state=idle\007'
+exec "$0" attach "$n"]]
+
+local function ps_quote(s: string): string
+	return "'" .. string.gsub(s, "'", "''") .. "'"
+end
+
+type Start = { name: string, cwd: string, space: string, tab: string, run: string? }
+
+-- The link's start parameters, or nil when any is malformed: they go into a
+-- command line, so each must have the exact shape the block makes.
+local function start_params(params: { [string]: string }): Start?
+	local name, space, tab = params.name or "", params.space or "", params.tab or ""
+	local run, cwd = params.run, params.cwd or ""
+	if not string.match(name, "^hp%-%x+$") or #name > 32 then
+		return nil
+	end
+	if not string.match(space, "^sp%x+$") or not string.match(tab, "^tb%x+$") then
+		return nil
+	end
+	if run and not string.match(run, "^[%w%-_]+$") then
+		return nil
+	end
+	if cwd == "" or string.find(cwd, "[%c]") then
+		return nil
+	end
+	return { name = name, cwd = cwd, space = space, tab = tab, run = run }
+end
+
+local function start_command(st: Start, from_host: string?): string
+	local bin = from_host or hc_bin()
+	local windows_path = string.match(bin, "^%a:[\\/]") ~= nil
+		or (from_host == nil and tern.runtime.os == "windows")
+	if not windows_path then
+		return "/bin/sh -c " .. quote(START) .. " " .. quote(bin) .. " " .. st.name .. " "
+			.. quote(st.cwd) .. " " .. st.space .. " " .. st.tab .. " " .. quote(st.run or "")
+	end
+	-- One PowerShell line, run by the pane's shell as attach_command's is.
+	local h = "& " .. ps_quote(bin)
+	local line = h .. " run --bg --keep --no-parent --name " .. st.name .. " --cwd " .. ps_quote(st.cwd)
+		.. " --label herdr.space=" .. st.space .. " --label herdr.tab=" .. st.tab .. " | Out-Null; "
+		.. "if ($LASTEXITCODE -ne 0) { Read-Host 'hc run failed; press Enter to close' | Out-Null; exit 1 }; "
+	if st.run then
+		line ..= h .. " send " .. st.name .. " " .. st.run .. " | Out-Null; "
+	end
+	return line .. "[Console]::Write([char]27+']7501;state=idle'+[char]7); " .. h .. " attach " .. st.name
+end
+
 local function urldecode(s: string): string
 	return (string.gsub(s, "%%(%x%x)", function(h)
 		return string.char(tonumber(h, 16) :: number)
@@ -193,7 +250,8 @@ local function herdr_block(cx: WindowCx, link_pane: number): number?
 end
 
 tern.route.link(function(link: LinkRequest, cx: WindowCx): RouteDecision?
-	if not string.match(link.url, "^tern%-herdr%-picker:attach%?") then
+	local action = string.match(link.url, "^tern%-herdr%-picker:(%a+)%?")
+	if action ~= "attach" and action ~= "start" then
 		return nil
 	end
 	local params = query_params(link.url)
@@ -205,10 +263,24 @@ tern.route.link(function(link: LinkRequest, cx: WindowCx): RouteDecision?
 		end
 		sent[params.win] = nil
 	end
-	local address = params.addr
-	if not address or not string.match(address, "^[%w%-_]+$") then
-		cx:toast("error", t("error.bad_link"), link.url)
-		return { handled = true }
+	local command: string
+	local address: string
+	if action == "start" then
+		local st = start_params(params)
+		if not st then
+			cx:toast("error", t("error.bad_link"), link.url)
+			return { handled = true }
+		end
+		command = start_command(st, host_hc(params.hc))
+		address = st.name
+	else
+		local addr = params.addr
+		if not addr or not string.match(addr, "^[%w%-_]+$") then
+			cx:toast("error", t("error.bad_link"), link.url)
+			return { handled = true }
+		end
+		command = attach_command(addr, host_hc(params.hc))
+		address = addr
 	end
 	-- A glimpse block names the pane to open beside (this window's id); a
 	-- block in a split is replaced, by splitting it before it closes.
@@ -222,7 +294,7 @@ tern.route.link(function(link: LinkRequest, cx: WindowCx): RouteDecision?
 		target = herdr_block(cx, link.pane) or cx.session:focused() or link.pane
 	end
 	local pane = cx.layout:split(target :: number, side, {
-		command = attach_command(address, host_hc(params.hc)),
+		command = command,
 		cwd = if params.cwd and params.cwd ~= "" then params.cwd else nil,
 	})
 	if not pane then

@@ -112,9 +112,14 @@ Checked on macOS with Tern 0.9.35, 2026-11-25/26, first with a throwaway probe p
   every window attached to the host, each running its own `tern.route.link`. Seen 2026-12-11 on
   Tern 0.9.50: with ZOE-PC's Tern attached to the Mac's daemon as a remote client, every pane the
   Herdr block opened opened twice in the same session. `opts.window` can't single out the sender:
-  `tern inspect --json` listed both windows with key `""`. Since 0.5.9 the window half puts a token
-  of its own in the block's args (`win=`), the host hands it back in the link, and a route that
-  didn't issue it ignores the link.
+  `tern inspect --json` listed both windows with key `""`. A token of the window's own in the
+  block's args (`win=`), handed back in the link and checked by the route, only helps when every
+  attached client runs a window half that checks it; one more client still opened a second pane.
+  So since 0.5.9 the glimpse sends its link while it handles the key or click: picking a pane
+  sends `attach?` at once (whether it is open already comes from the list's own `tern ls`), and
+  New space / New tab send `start?`, whose pane runs `hc run --name hp-<hex>` (ids fetched when
+  the block opens), `hc send` for an agent, then `hc attach hp-<hex>`. The token stays, as a
+  second guard.
 - A block can't turn into a terminal. To "replace" itself, the Herdr block runs
   `tern split <cx.pane> right --json -- <cmd>` from the host half, then `cx:exit(0)`: the new pane
   takes over the closed block's slot. `tern split` leaves the focus where it was, so the block then

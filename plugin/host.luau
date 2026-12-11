@@ -144,6 +144,7 @@ end
 
 type Pane = {
 	address: string,
+	name: string?, -- hc's name for it (`hp-<hex>` when this block started it)
 	space_id: string?, -- herdr.space label; nil outside any space
 	tab_id: string?, -- herdr.tab label
 	named: boolean, -- `where` came from the Herdr app, not from name_unnamed
@@ -189,6 +190,9 @@ type State = {
 	-- The token of the window that opened the block (`win=`), handed back in
 	-- the link so only that window opens the pane (window.luau `sent`).
 	win: string?,
+	-- Random hex for the next new space / tab's ids and name, fetched when
+	-- the block opens, so the pane can be started from the key handler.
+	ids: string?,
 	attached: { [string]: number }, -- address → the Tern block running `hc attach` on it
 	collapsed: { [string]: boolean }, -- pick: space groups folded shut
 	clis: { Found }?, -- the Agent CLIs installed here; nil until detected
@@ -504,6 +508,7 @@ local function parse_ls(stdout: string): { Pane }?
 			local space, tab = string.match(where, "^(.*) / (.-)$")
 			table.insert(out, {
 				address = r.address,
+				name = if type(r.name) == "string" and r.name ~= "" then r.name else nil,
 				space = space or where,
 				tab = tab or where,
 				where = where,
@@ -624,6 +629,11 @@ local function attached_address(b: { [string]: any }): string?
 		end
 	end
 	for _, line in { if type(b.command) == "string" then b.command else "", table.concat(args, " ") } do
+		-- A pane that started its terminal (window.luau START) names it.
+		local name = string.match(line, "%f[%w%-](hp%-%x%x%x%x%x%x%x%x+)")
+		if name then
+			return name
+		end
 		local addr = string.match(line, "hc%S*%s+attach%s+['\"]?([%w_%-]+)")
 			or string.match(line, "attach \"%$1\"'?%s+%S*hc%S*['\"]?%s+['\"]?([%w_%-]+)")
 		if addr then
@@ -732,6 +742,12 @@ local function load_panes(s: State)
 				p.agent = is_agent(p)
 			end
 			name_unnamed(panes)
+			-- Blocks that started their terminal name it, not its address.
+			for _, p in panes do
+				if p.name and attached[p.name] and not attached[p.address] then
+					attached[p.address] = attached[p.name]
+				end
+			end
 			s.panes = panes
 		end
 		s.cx:render()
@@ -918,6 +934,27 @@ local function open_pane(s: State, address: string, cwd: string)
 		open_by_link(s, address, cwd)
 		return
 	end
+	-- In a glimpse, from a window half that hands back its token: the link
+	-- goes out now, while the key or click is being handled, so it reaches
+	-- only the window that sent it. Later, from a process callback, it would
+	-- reach every window attached to this host, and each would open a pane
+	-- (docs/tern-plugin-findings.md). Whether it is open already is judged by
+	-- the list's own `tern ls`.
+	if s.beside and s.win then
+		local existing = s.attached[address]
+		if existing then
+			log("already open", address, "in", existing)
+			s.cx:exit(0)
+			run({ tern_exe, "focus", tostring(existing) }, nil, function(ok, _out, err)
+				if not ok then
+					log("focus failed", err)
+				end
+			end, tostring(existing))
+		else
+			open_by_link(s, address, cwd)
+		end
+		return
+	end
 	s.busy = true
 	-- Ask Tern afresh: the pane may have been attached or closed since the
 	-- list was drawn.
@@ -955,6 +992,28 @@ local function start_shell(s: State, dir: string, space: string?, command: strin
 		return
 	end
 	if s.busy then
+		return
+	end
+	-- In a glimpse, as open_pane: the new pane starts the terminal itself
+	-- (window.luau START), from a link sent now. The name comes from the tab
+	-- id's digits, unique among live terminals as the id is.
+	if s.beside and s.win and s.ids then
+		local hex = s.ids :: string
+		s.ids = nil
+		local space_id = space or ("sp" .. string.sub(hex, 1, 32))
+		local tab_id = "tb" .. string.sub(hex, 33, 64)
+		local url = "tern-herdr-picker:start?name=hp-" .. string.sub(hex, 33, 48)
+			.. "&cwd=" .. urlencode(dir)
+			.. "&space=" .. space_id .. "&tab=" .. tab_id
+			.. "&hc=" .. urlencode(hc)
+			.. "&beside=" .. s.beside .. "&side=" .. s.side
+			.. "&win=" .. s.win
+		if command then
+			url ..= "&run=" .. urlencode(command)
+		end
+		log("start by link", url)
+		s.cx:open(url)
+		s.cx:exit(0)
 		return
 	end
 	s.busy = true
@@ -1609,6 +1668,9 @@ tern.block.define("herdr", {
 		-- Early, so the last step of New space / New tab is ready by then.
 		if mode ~= "pick" then
 			detect_clis(s)
+			random_hex(function(hex)
+				s.ids = hex
+			end)
 		end
 		return s
 	end,
