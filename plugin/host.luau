@@ -596,7 +596,7 @@ end
 -- below: its rows, what activating a row does, where Esc goes, its sheet's
 -- extras, whether a row ends in a Split, and keys and actions of its own.
 -- The shared key, selection and drawing code (the last two sections) looks
--- the mode up and never asks which one it is.
+-- the mode up; the one mode it names is home, where Esc leads back to.
 
 type Mode = {
 	icon: string, -- the sheet's icon
@@ -777,10 +777,14 @@ MODES.home = {
 
 local VIEWS = { "all", "agents", "terminals" }
 
+local function set_view(s: State, view: string)
+	s.view = view
+	s.sel = 1
+end
+
 local function cycle_view(s: State, step: number)
 	local i = table.find(VIEWS, s.view) or 1
-	s.view = VIEWS[(i - 1 + step) % #VIEWS + 1]
-	s.sel = 1
+	set_view(s, VIEWS[(i - 1 + step) % #VIEWS + 1])
 end
 
 local function in_view(s: State, p: Pane): boolean
@@ -967,8 +971,7 @@ MODES.pick = {
 	end,
 	action = function(s: State, ev: UiEvent)
 		if ev.act == "tab" and type(ev.value) == "string" then
-			s.view = ev.value
-			s.sel = 1
+			set_view(s, ev.value)
 		end
 	end,
 }
@@ -1044,6 +1047,27 @@ local function space_rows(s: State): { Row }
 	return out
 end
 
+-- One level up: from the drive list back to the folder, from a folder to
+-- its parent, from a drive root (Windows) to the drive list.
+local function go_up(s: State)
+	local up = parent(s.dir)
+	if s.drives then
+		load_dir(s, s.dir)
+	elseif up then
+		load_dir(s, up)
+	elseif is_drive_root(s.dir) then
+		load_drives(s)
+	end
+end
+
+-- Create here (⌘↵, the button): a new space in the folder shown, not from
+-- the drive list.
+local function create_here(s: State)
+	if not s.drives then
+		choose_launch(s, s.dir, nil, nil)
+	end
+end
+
 MODES.space = {
 	icon = "folder",
 	primary = "action.choose",
@@ -1055,13 +1079,8 @@ MODES.space = {
 	activate = function(s: State, id: string)
 		if id == "@use" then
 			choose_launch(s, s.dir, nil, nil)
-		elseif id == "@up" then
-			local up = parent(s.dir)
-			if up then
-				load_dir(s, up)
-			end
-		elseif id == "@drives" then
-			load_drives(s)
+		elseif id == "@up" or id == "@drives" then -- the ".." row
+			go_up(s)
 		elseif id == "@go" then
 			local path = typed_path(trim(s.query))
 			if is_dir(path) then
@@ -1097,28 +1116,19 @@ MODES.space = {
 	key = function(s: State, key: Key): boolean
 		local name = key.name
 		if name == "backspace" and s.query == "" then
-			local up = parent(s.dir)
-			if s.drives then
-				load_dir(s, s.dir) -- back from the drive list
-			elseif up then
-				load_dir(s, up)
-			elseif is_drive_root(s.dir) then
-				load_drives(s)
-			end
+			go_up(s)
 			return true
 		elseif name == "enter" and (key.meta or key.ctrl) then
 			s.side = if key.shift then "down" else "right"
-			if not s.drives then
-				choose_launch(s, s.dir, nil, nil)
-			end
+			create_here(s)
 			return true
 		end
 		return false
 	end,
 	action = function(s: State, ev: UiEvent)
-		if ev.act == "create" and not s.drives then
+		if ev.act == "create" then
 			s.side = "right"
-			choose_launch(s, s.dir, nil, nil)
+			create_here(s)
 		end
 	end,
 }
@@ -1327,8 +1337,8 @@ local SMALL_ROWS = 28
 -- the mode adds. Text is message keys (sheet.<mode>_placeholder,
 -- sheet.<mode>_noun, the mode's `primary`), looked up when drawn.
 local function sheet(s: State): Node
-	local mode = if MODES[s.mode] then s.mode else "home"
-	local m = MODES[mode]
+	local m = mode_of(s)
+	local mode = s.mode
 	local rows = m.rows(s)
 	if s.sel > #rows then
 		s.sel = math.max(1, #rows)
