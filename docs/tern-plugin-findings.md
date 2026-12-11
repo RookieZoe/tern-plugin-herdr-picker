@@ -543,6 +543,9 @@ Checked against Tern 0.9.51 with a probe plugin; details in
 
 - `tern plugin install <dir> --force` replaces an installed copy; `tern plugin link <dir>` uses the
   directory in place. `tern plugin list --json` shows `status` and `problems` after a reload.
+- On Windows, `install --force` fails with "os error 32" while Tern runs (the installed files are
+  open); copy the files over the install and `tern plugin reload` instead, as
+  `scripts/install-on.sh` does (2026-12-11).
 - `tern ctl shot NAME` screenshots the live window (saved relative to the window's working
   directory, e.g. `~/target/shots/tern/live/`).
 - `tern ctl palette` opens the palette in the live window.
