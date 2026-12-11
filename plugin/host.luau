@@ -28,7 +28,10 @@ local WINDOWS = tern.runtime.os == "windows"
 local HOME = tern.getenv("HOME") or tern.getenv("USERPROFILE") or ""
 
 -- The command a Split runs, and reading it back from `tern ls`.
-local split_command = require("./split_command")(tern)
+local SplitCommand = require("./split_command")
+local split_command = SplitCommand(tern)
+-- The `tern-herdr-picker:` link the window half's route reads.
+local link = require("./link")(tern)
 
 -- Messages from locales/<lang>.toml, in the host's language. Called while
 -- rendering, so a language change shows on the next render.
@@ -338,12 +341,6 @@ local function hits(label: string, query: string): { { number } }?
 		return nil
 	end
 	return { { u16(label, a), u16(label, (b :: number) + 1) } }
-end
-
-local function urlencode(s: string): string
-	return (string.gsub(s, "[^%w%-%._~]", function(c)
-		return string.format("%%%02X", string.byte(c))
-	end))
 end
 
 ---------------------------------------------------------------------------
@@ -787,25 +784,26 @@ end
 ---------------------------------------------------------------------------
 -- Opening a terminal in a split
 
+-- The link that hands `request` to the window half's route. No pane id of
+-- this host's goes in it: a window attached to this host numbers panes
+-- differently, so only the window's own `beside` does, and otherwise the
+-- route finds the block by its kind. This host's `hc` path goes along: the
+-- route's command runs here, and a path the window works out on its own
+-- machine may not exist here.
+local function link_url(s: State, request: SplitCommand.Request, cwd: string?): string
+	return link.encode({
+		request = request,
+		cwd = cwd,
+		hc = split_command.hc_bin(),
+		beside = if s.beside then tonumber(s.beside) else nil,
+		side = if s.side == "down" then "down" else "right",
+		win = s.win,
+	})
+end
+
 -- Fallback: the window half's link route splits the pane and runs hc attach.
--- No pane id goes in the link: this block's id is the host's, which a window
--- attached to this host numbers differently; the route finds the block by
--- its kind instead. This host's `hc` path goes along: the route's command
--- runs here, and a path the window works out on its own machine may not exist
--- here.
 local function open_by_link(s: State, address: string, cwd: string)
-	local url = "tern-herdr-picker:attach?addr=" .. urlencode(address)
-		.. "&cwd=" .. urlencode(cwd)
-	local hc = split_command.hc_bin()
-	if hc then
-		url ..= "&hc=" .. urlencode(hc)
-	end
-	if s.beside then
-		url ..= "&beside=" .. s.beside .. "&side=" .. s.side
-	end
-	if s.win then
-		url ..= "&win=" .. s.win
-	end
+	local url = link_url(s, { kind = "attach", address = address }, cwd)
 	log("open by link", url)
 	s.cx:open(url)
 	s.cx:exit(0)
@@ -923,15 +921,14 @@ local function start_shell(s: State, dir: string, space: string?, command: strin
 		s.ids = nil
 		local space_id = space or ("sp" .. string.sub(hex, 1, 32))
 		local tab_id = "tb" .. string.sub(hex, 33, 64)
-		local url = "tern-herdr-picker:start?name=" .. split_command.name(string.sub(hex, 33))
-			.. "&cwd=" .. urlencode(dir)
-			.. "&space=" .. space_id .. "&tab=" .. tab_id
-			.. "&hc=" .. urlencode(hc)
-			.. "&beside=" .. s.beside .. "&side=" .. s.side
-			.. "&win=" .. s.win
-		if command then
-			url ..= "&run=" .. urlencode(command)
-		end
+		local url = link_url(s, {
+			kind = "start",
+			name = split_command.name(string.sub(hex, 33)),
+			cwd = dir,
+			space = space_id,
+			tab = tab_id,
+			run = command,
+		})
 		log("start by link", url)
 		s.cx:open(url)
 		s.cx:exit(0)

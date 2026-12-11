@@ -88,66 +88,16 @@ end)
 -- Link route fallback ------------------------------------------------------
 
 -- The command a Split runs (shared with the host half).
-local SplitCommand = require("./split_command")
-local split_command = SplitCommand(tern)
+local split_command = require("./split_command")(tern)
+-- The link the block sends, decoded (shared with the host half).
+local Link = require("./link")
+local link = Link(tern)
 
 -- The `hc` the link route's command runs: the host's own path from the link
 -- wins, since the command runs on the session's host, which in a remote
 -- session isn't this machine; else the one found here.
 local function hc_for(from_host: string?): string
 	return from_host or split_command.hc_bin() or "hc"
-end
-
--- The host's `hc` path from the link, if it looks like one: absolute, named
--- hc, hc.exe or herdr-core, and free of quotes and shell metacharacters. The
--- link can be any text a program printed, so nothing else is run.
-local function host_hc(path: string?): string?
-	if not path or path == "" or string.find(path, "[%c'\"`$;&|<>%%!^]") then
-		return nil
-	end
-	if not (string.match(path, "^/") or string.match(path, "^%a:[\\/]")) then
-		return nil
-	end
-	local name = string.lower(string.match(path, "([^\\/]+)$") or "")
-	if name == "hc" or name == "hc.exe" or name == "herdr-core" or name == "herdr-core.exe" then
-		return path
-	end
-	return nil
-end
-
--- The link's start parameters, or nil when any is malformed: they go into a
--- command line, so each must have the exact shape the block makes.
-local function start_params(params: { [string]: string }): SplitCommand.Request?
-	local name, space, tab = params.name or "", params.space or "", params.tab or ""
-	local run, cwd = params.run, params.cwd or ""
-	if not split_command.is_name(name) then
-		return nil
-	end
-	if not string.match(space, "^sp%x+$") or not string.match(tab, "^tb%x+$") then
-		return nil
-	end
-	if run and not string.match(run, "^[%w%-_]+$") then
-		return nil
-	end
-	if cwd == "" or string.find(cwd, "[%c]") then
-		return nil
-	end
-	return { kind = "start", name = name, cwd = cwd, space = space, tab = tab, run = run }
-end
-
-local function urldecode(s: string): string
-	return (string.gsub(s, "%%(%x%x)", function(h)
-		return string.char(tonumber(h, 16) :: number)
-	end))
-end
-
-local function query_params(url: string): { [string]: string }
-	local out: { [string]: string } = {}
-	local q = string.match(url, "%?(.*)$") or ""
-	for k, v in string.gmatch(q, "([^&=]+)=([^&]*)") do
-		out[k] = urldecode(v)
-	end
-	return out
 end
 
 -- The Herdr block that sent the link, found by its kind, not by a pane id:
@@ -177,55 +127,43 @@ local function herdr_block(cx: WindowCx, link_pane: number): number?
 	return in_tab or any
 end
 
-tern.route.link(function(link: LinkRequest, cx: WindowCx): RouteDecision?
-	local action = string.match(link.url, "^tern%-herdr%-picker:(%a+)%?")
-	if action ~= "attach" and action ~= "start" then
+tern.route.link(function(req_link: LinkRequest, cx: WindowCx): RouteDecision?
+	local decoded = link.decode(req_link.url)
+	if not decoded then
 		return nil
 	end
-	local params = query_params(link.url)
 	-- Another window's block: that window opens the pane. (A block from
 	-- before 0.5.9 sends no token.)
-	if params.win then
-		if not sent[params.win] then
+	local win = decoded.win
+	if win then
+		if not sent[win] then
 			return { handled = true }
 		end
-		sent[params.win] = nil
+		sent[win] = nil
 	end
-	local req: SplitCommand.Request
-	local address: string
-	if action == "start" then
-		local st = start_params(params)
-		if not st then
-			cx:toast("error", t("error.bad_link"), link.url)
-			return { handled = true }
-		end
-		req = st
-		address = params.name
-	else
-		local addr = params.addr
-		if not addr or not string.match(addr, "^[%w%-_]+$") then
-			cx:toast("error", t("error.bad_link"), link.url)
-			return { handled = true }
-		end
-		req = { kind = "attach", address = addr }
-		address = addr
+	if (decoded :: Link.Bad).bad then
+		cx:toast("error", t("error.bad_link"), req_link.url)
+		return { handled = true }
 	end
-	local hc = hc_for(host_hc(params.hc))
+	local l = decoded :: Link.Link
+	local req = l.request
+	local address = if req.kind == "start" then req.name else req.address
+	local hc = hc_for(l.hc)
 	local command = split_command.line(req, hc, split_command.shell(hc))
 	-- A glimpse block names the pane to open beside (this window's id); a
 	-- block in a split is replaced, by splitting it before it closes.
-	local beside = tonumber(params.beside or "")
+	local beside = l.beside
 	local info = if beside then cx.session:pane(beside) else nil
 	local target, side: Dir = nil, "right"
 	if beside and info and not info.parked then
 		target = beside
-		side = if params.side == "down" then "down" else "right"
+		side = l.side
 	else
-		target = herdr_block(cx, link.pane) or cx.session:focused() or link.pane
+		target = herdr_block(cx, req_link.pane) or cx.session:focused() or req_link.pane
 	end
 	local pane = cx.layout:split(target :: number, side, {
 		command = command,
-		cwd = if params.cwd and params.cwd ~= "" then params.cwd else nil,
+		cwd = if req.kind == "start" then req.cwd else l.cwd,
 	})
 	if not pane then
 		cx:toast("error", t("error.cant_open", { address = address }))
