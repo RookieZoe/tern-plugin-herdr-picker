@@ -37,7 +37,7 @@ tests/run.sh tests/tern_stub.test.luau
 A shared module in `plugin/` is a factory that takes `tern` and returns the module.
 `host.luau` loads it as `require("./x")(tern)`, and a test as
 `require("../plugin/x")(stub({ os = "windows" }))`, with the stand-in from
-`tests/lib/tern_stub.luau` (`runtime.os`, `getenv`, `json`). Why:
+`tests/lib/tern_stub.luau` (`runtime.os`, `getenv`, `json`, `fs.exists`). Why:
 [docs/adr/0002-shared-modules-take-tern.md](docs/adr/0002-shared-modules-take-tern.md).
 
 `tests/check.sh` runs everything the pre-commit hook and CI run: the tests, `luau-analyze` on

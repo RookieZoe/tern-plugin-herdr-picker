@@ -87,29 +87,15 @@ end)
 
 -- Link route fallback ------------------------------------------------------
 
-local function quote(s: string): string
-	return "'" .. string.gsub(s, "'", "'\\''") .. "'"
-end
+-- The command a Split runs (shared with the host half).
+local SplitCommand = require("./split_command")
+local split_command = SplitCommand(tern)
 
-local function hc_bin(): string
-	local override = tern.getenv("HC_BIN")
-	if override and override ~= "" then
-		return override
-	end
-	local home = tern.getenv("HOME") or ""
-	local lad = tern.getenv("LOCALAPPDATA") or ""
-	for _, path in {
-		if home ~= "" then home .. "/.local/bin/hc" else "",
-		if lad ~= "" then lad .. "/Programs/herdr-core/hc.exe" else "",
-		if lad ~= "" then lad .. "/Programs/herdr-app/hc.exe" else "",
-		"/opt/homebrew/bin/hc",
-		"/usr/local/bin/hc",
-	} do
-		if path ~= "" and tern.fs.exists(path) then
-			return path
-		end
-	end
-	return "hc"
+-- The `hc` the link route's command runs: the host's own path from the link
+-- wins, since the command runs on the session's host, which in a remote
+-- session isn't this machine; else the one found here.
+local function hc_for(from_host: string?): string
+	return from_host or split_command.hc_bin() or "hc"
 end
 
 -- The host's `hc` path from the link, if it looks like one: absolute, named
@@ -129,51 +115,12 @@ local function host_hc(path: string?): string?
 	return nil
 end
 
--- `hc attach <address>` as the host's shell runs it. The command runs on the
--- session's host, which in a remote session isn't this machine, so the host's
--- own `hc` path (from the link) wins over the one found here.
-local IDLE_ATTACH = [[printf '\033]7501;state=idle\007'; exec "$0" attach "$1"]]
-
-local function attach_command(address: string, from_host: string?): string
-	local bin = from_host or hc_bin()
-	local windows_path = string.match(bin, "^%a:[\\/]") ~= nil
-		or (from_host == nil and tern.runtime.os == "windows")
-	if not windows_path then
-		-- As the host half's splits run it: mark the pane idle first, so
-		-- closing it doesn't ask to end hc (host.luau IDLE_ATTACH).
-		return "/bin/sh -c " .. quote(IDLE_ATTACH) .. " " .. quote(bin) .. " " .. address
-	end
-	-- A quoted program name is not callable in PowerShell without `&`.
-	if from_host or string.find(bin, "%s") then
-		bin = "& " .. quote(bin)
-	end
-	return bin .. " attach " .. address
-end
-
--- New space / New tab, started by the pane it opens: the block sends its
--- link while it handles the key or click, so only this window gets it, and
--- `hc run` can't have answered by then. The pane starts the terminal under a
--- name (`hp-<hex>`) the block chose, types the Agent CLI's command into it
--- when there is one, then attaches. Args: hc, name, cwd, space, tab, command.
-local START = [[n="$1"
-"$0" run --bg --keep --no-parent --name "$n" --cwd "$2" --label "herdr.space=$3" --label "herdr.tab=$4" >/dev/null || {
-	printf '\nhc run failed; press Enter to close. '; read _; exit 1; }
-[ -z "$5" ] || "$0" send "$n" "$5" >/dev/null
-printf '\033]7501;state=idle\007'
-exec "$0" attach "$n"]]
-
-local function ps_quote(s: string): string
-	return "'" .. string.gsub(s, "'", "''") .. "'"
-end
-
-type Start = { name: string, cwd: string, space: string, tab: string, run: string? }
-
 -- The link's start parameters, or nil when any is malformed: they go into a
 -- command line, so each must have the exact shape the block makes.
-local function start_params(params: { [string]: string }): Start?
+local function start_params(params: { [string]: string }): SplitCommand.Request?
 	local name, space, tab = params.name or "", params.space or "", params.tab or ""
 	local run, cwd = params.run, params.cwd or ""
-	if not string.match(name, "^hp%-%x+$") or #name > 32 then
+	if not split_command.is_name(name) then
 		return nil
 	end
 	if not string.match(space, "^sp%x+$") or not string.match(tab, "^tb%x+$") then
@@ -185,26 +132,7 @@ local function start_params(params: { [string]: string }): Start?
 	if cwd == "" or string.find(cwd, "[%c]") then
 		return nil
 	end
-	return { name = name, cwd = cwd, space = space, tab = tab, run = run }
-end
-
-local function start_command(st: Start, from_host: string?): string
-	local bin = from_host or hc_bin()
-	local windows_path = string.match(bin, "^%a:[\\/]") ~= nil
-		or (from_host == nil and tern.runtime.os == "windows")
-	if not windows_path then
-		return "/bin/sh -c " .. quote(START) .. " " .. quote(bin) .. " " .. st.name .. " "
-			.. quote(st.cwd) .. " " .. st.space .. " " .. st.tab .. " " .. quote(st.run or "")
-	end
-	-- One PowerShell line, run by the pane's shell as attach_command's is.
-	local h = "& " .. ps_quote(bin)
-	local line = h .. " run --bg --keep --no-parent --name " .. st.name .. " --cwd " .. ps_quote(st.cwd)
-		.. " --label herdr.space=" .. st.space .. " --label herdr.tab=" .. st.tab .. " | Out-Null; "
-		.. "if ($LASTEXITCODE -ne 0) { Read-Host 'hc run failed; press Enter to close' | Out-Null; exit 1 }; "
-	if st.run then
-		line ..= h .. " send " .. st.name .. " " .. st.run .. " | Out-Null; "
-	end
-	return line .. "[Console]::Write([char]27+']7501;state=idle'+[char]7); " .. h .. " attach " .. st.name
+	return { kind = "start", name = name, cwd = cwd, space = space, tab = tab, run = run }
 end
 
 local function urldecode(s: string): string
@@ -263,7 +191,7 @@ tern.route.link(function(link: LinkRequest, cx: WindowCx): RouteDecision?
 		end
 		sent[params.win] = nil
 	end
-	local command: string
+	local req: SplitCommand.Request
 	local address: string
 	if action == "start" then
 		local st = start_params(params)
@@ -271,17 +199,19 @@ tern.route.link(function(link: LinkRequest, cx: WindowCx): RouteDecision?
 			cx:toast("error", t("error.bad_link"), link.url)
 			return { handled = true }
 		end
-		command = start_command(st, host_hc(params.hc))
-		address = st.name
+		req = st
+		address = params.name
 	else
 		local addr = params.addr
 		if not addr or not string.match(addr, "^[%w%-_]+$") then
 			cx:toast("error", t("error.bad_link"), link.url)
 			return { handled = true }
 		end
-		command = attach_command(addr, host_hc(params.hc))
+		req = { kind = "attach", address = addr }
 		address = addr
 	end
+	local hc = hc_for(host_hc(params.hc))
+	local command = split_command.line(req, hc, split_command.shell(hc))
 	-- A glimpse block names the pane to open beside (this window's id); a
 	-- block in a split is replaced, by splitting it before it closes.
 	local beside = tonumber(params.beside or "")

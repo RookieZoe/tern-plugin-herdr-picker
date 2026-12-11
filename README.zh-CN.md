@@ -35,7 +35,7 @@ tests/run.sh tests/tern_stub.test.luau
 
 `plugin/` 里的共享模块是一个工厂函数：接收 `tern`，返回模块本身。`host.luau` 用
 `require("./x")(tern)` 加载它，测试用 `require("../plugin/x")(stub({ os = "windows" }))`，
-其中 `stub` 是 `tests/lib/tern_stub.luau` 提供的替身（`runtime.os`、`getenv`、`json`）。
+其中 `stub` 是 `tests/lib/tern_stub.luau` 提供的替身（`runtime.os`、`getenv`、`json`、`fs.exists`）。
 原因见 [docs/adr/0002-shared-modules-take-tern.md](docs/adr/0002-shared-modules-take-tern.md)（英文）。
 
 `tests/check.sh` 会跑 pre-commit 钩子和 CI 跑的全部检查：测试、对测试跑 `luau-analyze`、每个 `.luau`

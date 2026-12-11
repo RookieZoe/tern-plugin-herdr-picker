@@ -139,8 +139,11 @@ Checked on macOS with Tern 0.9.35, 2026-11-25/26, first with a throwaway probe p
 - Closing a block whose program is running asks "Close block? … is running" unless the program has
   reported itself idle with OSC 7501: the plugin starts
   `/bin/sh -c "printf '\033]7501;state=idle\007'; exec \"$0\" attach \"$1\"" <hc> <addr>`.
-  Since 0.5.8 the window's link route runs the same line for a POSIX host (a Windows host's
-  `hc attach` from the link route still isn't marked idle).
+  Since 0.5.8 the window's link route runs the same line for a POSIX host; since 0.5.9 a Windows
+  host's `hc attach` from the link route is marked idle too (`plugin/split_command.luau` builds both).
+  Checked on the Mac's live session (2026-12-11): `tern ls --json` reports the plugin's Splits as
+  `/bin/sh -c 'printf '\''\033]7501;state=idle\007'\''; exec "$0" attach "$1"' '/Users/…/hc' t52`,
+  with the hc path quoted or bare.
 - Windows (Tern 0.9.35, checked 2026-11-26 on a Windows desktop, issue #12): Tern runs a split's argv through the user's
   shell too, `powershell.exe -c "<line>"`, and builds that line by PowerShell-quoting each element:
   plain words stay bare, anything else (a space, or even `+`, `@`, `;`, `(`, `'`) goes in single
@@ -153,7 +156,7 @@ Checked on macOS with Tern 0.9.35, 2026-11-25/26, first with a throwaway probe p
   a second PowerShell, so the script is one argument that Tern's quoting delivers intact, and `&`
   so an `hc` path with a space still runs. `tern ls --json` reports it as
   `command = "powershell.exe -NoProfile -Command '[Console]::Write(…); & ''C:\…\hc.exe'' attach t5'"`,
-  which `attached_address`'s `hc… attach <addr>` pattern reads.
+  which `split_command.attached` reads.
 - Every pane opened with a command is an agent block in Tern 0.9.43: with pane headers on, its
   header wears the Agent chip (智能体), whatever the command (`hc attach t3`, `zsh -i`,
   `sleep 100000`), with or without OSC 7501, and `state=clear` doesn't take it off. Only a pane

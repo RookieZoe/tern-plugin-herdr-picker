@@ -27,6 +27,9 @@ local TIMEOUT_MS = 8000
 local WINDOWS = tern.runtime.os == "windows"
 local HOME = tern.getenv("HOME") or tern.getenv("USERPROFILE") or ""
 
+-- The command a Split runs, and reading it back from `tern ls`.
+local split_command = require("./split_command")(tern)
+
 -- Messages from locales/<lang>.toml, in the host's language. Called while
 -- rendering, so a language change shows on the next render.
 local function t(key: string, args: I18nArgs?): string
@@ -124,24 +127,6 @@ local STATUS: { [string]: { text: string, tone: string } } = {
 	error = { text = "status.error", tone = "error" },
 }
 
--- `printf` marks the pane idle (OSC 7501) so closing the split doesn't ask
--- whether to end a running program; then `hc attach` takes the pane over.
-local IDLE_ATTACH = [[printf '\033]7501;state=idle\007'; exec "$0" attach "$1"]]
-
--- The same on Windows, as one PowerShell command line for
--- `powershell.exe -NoProfile -Command`. Tern runs a split's argv through the
--- user's shell (`powershell.exe -c`), single-quoting every element with more
--- than plain characters, so the script can't be handed to that shell itself:
--- it goes to a second PowerShell as one argument. Tern honours the idle mark
--- although PowerShell, not hc, stays the pane's process. `address` goes in
--- bare: hc's addresses are plain words (`t4`), as `attached_address` reads them.
-local function windows_idle_attach(hc: string, address: string): string
-	return "[Console]::Write([char]27+']7501;state=idle'+[char]7); & '"
-		.. (string.gsub(hc, "'", "''"))
-		.. "' attach "
-		.. address
-end
-
 type Pane = {
 	address: string,
 	name: string?, -- hc's name for it (`hp-<hex>` when this block started it)
@@ -235,27 +220,6 @@ local function first_existing(paths: { string }): string?
 		end
 	end
 	return nil
-end
-
--- The daemon's PATH is the system default (no ~/.local/bin, no Homebrew), and
--- a bare name that isn't found raises, so look in the usual places.
-local function hc_bin(): string?
-	local override = tern.getenv("HC_BIN")
-	if override and override ~= "" then
-		return override
-	end
-	local lad = tern.getenv("LOCALAPPDATA") or ""
-	local found = first_existing({
-		HOME .. "/.local/bin/hc",
-		"/opt/homebrew/bin/hc",
-		"/usr/local/bin/hc",
-		if lad ~= "" then lad .. "/Programs/herdr-core/hc.exe" else "",
-		if lad ~= "" then lad .. "/Programs/herdr-app/hc.exe" else "",
-	})
-	if found then
-		return found
-	end
-	return if WINDOWS then "hc" else nil
 end
 
 local function tern_bin(): string?
@@ -435,7 +399,7 @@ end
 -- uses herdr-core's PATH, the one the new terminal gets, not the daemon's
 -- bare system PATH. One line per command found: name, tab, path.
 local function detect_clis(s: State)
-	local hc = hc_bin()
+	local hc = split_command.hc_bin()
 	if not hc then
 		s.clis_failed = true
 		return
@@ -612,43 +576,6 @@ local function parse_list(stdout: string): { [string]: Extra }
 	return out
 end
 
--- The herdr-core address a Tern block attaches to, from its command line:
--- `… hc attach <addr>` (typed, or opened by the link route), or this
--- plugin's `/bin/sh -c '<IDLE_ATTACH>' hc <addr>`. Tern may report that one
--- as a single shell-quoted line (`… attach "$1"' /path/hc t44`) or as
--- separate arguments. On Windows Tern reports the plugin's command as
--- `powershell.exe -NoProfile -Command '…; & ''C:\…\hc.exe'' attach t4'`,
--- which the first pattern reads.
-local function attached_address(b: { [string]: any }): string?
-	local args: { string } = {}
-	if type(b.args) == "table" then
-		for _, a in b.args do
-			if type(a) == "string" then
-				table.insert(args, a)
-			end
-		end
-	end
-	for _, line in { if type(b.command) == "string" then b.command else "", table.concat(args, " ") } do
-		-- A pane that started its terminal (window.luau START) names it.
-		local name = string.match(line, "%f[%w%-](hp%-%x%x%x%x%x%x%x%x+)")
-		if name then
-			return name
-		end
-		local addr = string.match(line, "hc%S*%s+attach%s+['\"]?([%w_%-]+)")
-			or string.match(line, "attach \"%$1\"'?%s+%S*hc%S*['\"]?%s+['\"]?([%w_%-]+)")
-		if addr then
-			return addr
-		end
-	end
-	if #args >= 2 and table.find(args, IDLE_ATTACH) then
-		local addr = args[#args]
-		if string.match(addr, "^[%w_%-]+$") then
-			return addr
-		end
-	end
-	return nil
-end
-
 -- address → live block, from `tern ls --json`.
 local function parse_attached(stdout: string): { [string]: number }
 	local out: { [string]: number } = {}
@@ -660,7 +587,7 @@ local function parse_attached(stdout: string): { [string]: number }
 		for _, tab in (if type(session) == "table" and type(session.tabs) == "table" then session.tabs else {}) do
 			for _, b in (if type(tab) == "table" and type(tab.blocks) == "table" then tab.blocks else {}) do
 				if type(b) == "table" and type(b.id) == "number" and b.live and b.exited == nil then
-					local addr = attached_address(b)
+					local addr = split_command.attached(b)
 					if addr and not out[addr] then
 						out[addr] = b.id
 					end
@@ -700,7 +627,7 @@ end
 -- Loads the terminals (`hc ls` joined with terminal.list's labels) into
 -- `s.panes`, then renders.
 local function load_panes(s: State)
-	local hc = hc_bin()
+	local hc = split_command.hc_bin()
 	if not hc then
 		s.loading = false
 		s.err = t("error.no_hc")
@@ -869,7 +796,7 @@ end
 local function open_by_link(s: State, address: string, cwd: string)
 	local url = "tern-herdr-picker:attach?addr=" .. urlencode(address)
 		.. "&cwd=" .. urlencode(cwd)
-	local hc = hc_bin()
+	local hc = split_command.hc_bin()
 	if hc then
 		url ..= "&hc=" .. urlencode(hc)
 	end
@@ -893,14 +820,8 @@ local function split_attach(s: State, tern_exe: string, hc: string, address: str
 		table.insert(argv, cwd)
 	end
 	table.insert(argv, "--")
-	if WINDOWS then
-		for _, a in { "powershell.exe", "-NoProfile", "-Command", windows_idle_attach(hc, address) } do
-			table.insert(argv, a)
-		end
-	else
-		for _, a in { "/bin/sh", "-c", IDLE_ATTACH, hc, address } do
-			table.insert(argv, a)
-		end
+	for _, a in split_command.argv({ kind = "attach", address = address }, hc, split_command.shell(hc)) do
+		table.insert(argv, a)
 	end
 	log("open", address, "beside", s.target)
 	run(argv, nil, function(ok, out, err)
@@ -929,7 +850,7 @@ local function open_pane(s: State, address: string, cwd: string)
 		return
 	end
 	local tern_exe = tern_bin()
-	local hc = hc_bin()
+	local hc = split_command.hc_bin()
 	if not tern_exe or not hc then
 		open_by_link(s, address, cwd)
 		return
@@ -986,7 +907,7 @@ end
 -- Herdr app's own. With `command` (an Agent CLI's), it is typed into the new
 -- shell, so quitting the agent leaves the shell in that folder.
 local function start_shell(s: State, dir: string, space: string?, command: string?)
-	local hc = hc_bin()
+	local hc = split_command.hc_bin()
 	if not hc then
 		s.cx:toast("error", t("error.no_hc_toast"), t("error.no_hc_hint"))
 		return
@@ -995,14 +916,14 @@ local function start_shell(s: State, dir: string, space: string?, command: strin
 		return
 	end
 	-- In a glimpse, as open_pane: the new pane starts the terminal itself
-	-- (window.luau START), from a link sent now. The name comes from the tab
-	-- id's digits, unique among live terminals as the id is.
+	-- (split_command's start request), from a link sent now. The name comes
+	-- from the tab id's digits, unique among live terminals as the id is.
 	if s.beside and s.win and s.ids then
 		local hex = s.ids :: string
 		s.ids = nil
 		local space_id = space or ("sp" .. string.sub(hex, 1, 32))
 		local tab_id = "tb" .. string.sub(hex, 33, 64)
-		local url = "tern-herdr-picker:start?name=hp-" .. string.sub(hex, 33, 48)
+		local url = "tern-herdr-picker:start?name=" .. split_command.name(string.sub(hex, 33))
 			.. "&cwd=" .. urlencode(dir)
 			.. "&space=" .. space_id .. "&tab=" .. tab_id
 			.. "&hc=" .. urlencode(hc)
