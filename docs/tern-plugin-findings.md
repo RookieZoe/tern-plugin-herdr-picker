@@ -389,6 +389,10 @@ Localization). Checked on macOS with 0.5.8, 2026-12-05, by logging lookups from 
   replaces the row; without `keys`, which would bind again). Checked in an isolated Tern
   (`TERN_CONFIG_DIR`, `--control`, driven by `tern ctl`): switching zh-Hans → en and reloading
   settings turned an open block and both palette rows English, and ⌘⇧H still worked.
+- The Keyboard page of Preferences lists a plugin command by its action name
+  (`plugin.herdr-picker.open`) with Tern's fixed description "A plugin's action." (插件操作。), not by
+  its `title`. Up to Tern 0.9.52, `tern.command` takes no description and the manifest's `l10n`
+  doesn't reach commands, so the plugin can't translate that row (checked 2026-12-11).
 - The picker node's own texts built from `noun` are Tern's, in Tern's language: with `noun = "文件夹"`
   a search with no match reads 没有与"zzz"匹配的文件夹.
 - A remote host has its own `language` (zoe-debian: `zh-Hans`), so the block, drawn there, should
