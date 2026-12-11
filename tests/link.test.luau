@@ -112,7 +112,6 @@ local BAD: { [string]: string } = {
 	["run with a space"] = START .. "&run=claude%20--yolo",
 	["empty run"] = START .. "&run=",
 	["beside not a number"] = ATTACH .. "addr=abc&beside=7x",
-	["win not hex"] = ATTACH .. "addr=abc&win=zz",
 }
 
 t.test("a link with a parameter of the wrong shape is bad", function()
@@ -121,9 +120,17 @@ t.test("a link with a parameter of the wrong shape is bad", function()
 	end
 end)
 
-t.test("a bad link keeps a well-formed win, so another window's is told apart", function()
+t.test("a bad link keeps its win, so a window leaves another window's alone", function()
 	t.eq(link.decode(ATTACH .. "addr=a%20b&win=1f"), { bad = true, win = "1f" })
 	t.eq(link.decode(START .. "&run=%24(id)&win=2e"), { bad = true, win = "2e" })
+	-- A token that isn't hex is no window's: bad, with the token, which no
+	-- window issued.
+	t.eq(link.decode(ATTACH .. "addr=abc&win=zz"), { bad = true, win = "zz" })
+end)
+
+t.test("unknown parameters are ignored", function()
+	local l: Link.Link = { request = { kind = "attach", address = "abc" }, side = "right" }
+	t.eq(link.decode(ATTACH .. "addr=abc&x=%3Brm&junk"), l)
 end)
 
 t.test("an hc that isn't an absolute path to hc or herdr-core is dropped, not run", function()

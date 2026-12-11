@@ -23,11 +23,14 @@ export type Link = {
 }
 
 -- A link of this protocol with a parameter of the wrong shape. `win` is kept
--- when it is well formed, so a window can tell another window's link.
+-- as it came, so a window still leaves another window's link alone; a
+-- malformed token is no window's, so every window leaves that link alone.
 export type Bad = { bad: true, win: string? }
 
 local PREFIX = "tern-herdr-picker:"
 
+-- Reads nothing of `tern` itself, so it needs no narrow type (ADR 0002):
+-- it only builds the Split command module with it.
 return function(tern: any)
 	local split_command = SplitCommand(tern)
 
@@ -128,7 +131,10 @@ return function(tern: any)
 	-- The link's request, or Bad when a parameter has the wrong shape, or nil
 	-- when `url` isn't a link of this protocol. Unknown parameters are ignored.
 	function M.decode(url: string): Link | Bad | nil
-		local action, query = string.match(url, "^tern%-herdr%-picker:(%a+)%?(.*)$")
+		if string.sub(url, 1, #PREFIX) ~= PREFIX then
+			return nil
+		end
+		local action, query = string.match(string.sub(url, #PREFIX + 1), "^(%a+)%?(.*)$")
 		if action ~= "attach" and action ~= "start" then
 			return nil
 		end
@@ -140,7 +146,7 @@ return function(tern: any)
 		if win and not string.match(win, "^%x+$") then
 			win = nil
 		end
-		local bad: Bad = { bad = true, win = win }
+		local bad: Bad = { bad = true, win = p.win }
 		if p.win and not win then
 			return bad
 		end
