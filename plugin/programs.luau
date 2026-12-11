@@ -95,14 +95,20 @@ known(false, "mi-makefile", { "make" })
 known(false, "mi-database", { "psql", "mysql", "sqlite3", "redis-cli", "mongosh" })
 known(false, "server", { "ssh", "mosh" })
 
-local function trim(s: string): string
-	return (string.gsub(s, "^%s+", ""):gsub("%s+$", ""))
+for _, a in CLIS do
+	table.freeze(a.commands)
+	if a.aliases then
+		table.freeze(a.aliases)
+	end
+	table.freeze(a)
 end
+table.freeze(CLIS)
 
 return function(_tern: any)
 	local M = {}
 
-	-- The Agent CLIs offered, in the order the last step lists them.
+	-- The Agent CLIs offered, in the order the last step lists them. Shared
+	-- by every instance, so frozen.
 	M.clis = CLIS
 
 	-- Whether `program` is an Agent: an Agent CLI's command or alias, or one
@@ -119,7 +125,7 @@ return function(_tern: any)
 	end
 
 	-- The command that finds the offered Agent CLIs on this host, run through
-	-- `hc exec` (the `hc` at `hc`) so it uses herdr-core's PATH, the one a
+	-- `hc exec` (`hc` is the path to herdr-core's CLI) so it uses herdr-core's PATH, the one a
 	-- new terminal gets, not the daemon's bare system PATH. It prints one
 	-- line per command found: name, tab, path (CRLF on Windows).
 	function M.lookup_argv(hc: string, windows: boolean): { string }
@@ -155,7 +161,7 @@ return function(_tern: any)
 		for line in string.gmatch(out, "[^\r\n]+") do
 			local c, p = string.match(line, "^(%S+)\t(.+)$")
 			if c and p then
-				where[c] = trim(p)
+				where[c] = string.match(p, "^%s*(.-)%s*$") or p
 			end
 		end
 		local found: { Found } = {}

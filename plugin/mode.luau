@@ -18,8 +18,7 @@ export type Pane = TerminalList.Terminal
 -- A Windows drive, as the New space browser lists them above the drive roots.
 export type Drive = { root: string, kind: string, ready: boolean, label: string }
 
--- An Agent CLI, and one found on this host (programs.luau).
-export type AgentCli = Programs.AgentCli
+-- An Agent CLI found on this host (programs.luau).
 export type Found = Programs.Found
 
 -- The last step of New space / New tab: where the new terminal starts, and
