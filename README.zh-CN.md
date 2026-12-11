@@ -21,7 +21,22 @@ tern plugin install github.com/RookieZoe/tern-plugin-herdr-picker/plugin
 
 - `plugin/`：插件包，也是 Tern 唯一会安装的文件夹。
 - `docs/`：Tern 插件 API 的调研结论、各项调研笔记（`docs/research/`）和决策记录（英文）。
+- `tests/`：插件共享模块的 Luau 测试，放在插件包之外。
 - `GLOSSARY.md`：代码和文档里用到的术语（英文）。
+
+## 开发
+
+测试用 [Luau](https://luau.org) 命令行运行（`brew install luau`）：
+
+```sh
+tests/run.sh                          # 先跑全部 tests/*.test.luau，再跑 tests/*.test.sh
+tests/run.sh tests/tern_stub.test.luau
+```
+
+`plugin/` 里的共享模块是一个工厂函数：接收 `tern`，返回模块本身。`host.luau` 用
+`require("./x")(tern)` 加载它，测试用 `require("../plugin/x")(stub({ os = "windows" }))`，
+其中 `stub` 是 `tests/lib/tern_stub.luau` 提供的替身（`runtime.os`、`getenv`、`json`）。
+原因见 [docs/adr/0002-shared-modules-take-tern.md](docs/adr/0002-shared-modules-take-tern.md)（英文）。
 
 ## 许可证
 

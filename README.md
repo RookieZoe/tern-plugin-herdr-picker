@@ -22,7 +22,23 @@ Usage, requirements and limitations: [plugin/README.md](plugin/README.md).
 
 - `plugin/`: the plugin package, the only folder Tern installs.
 - `docs/`: Tern plugin API findings, research notes (`docs/research/`) and decision records.
+- `tests/`: Luau tests of the plugin's shared modules, outside the package.
 - `GLOSSARY.md`: the terms used in code and docs.
+
+## Development
+
+The tests run with the [Luau](https://luau.org) CLI (`brew install luau`):
+
+```sh
+tests/run.sh                          # every tests/*.test.luau, then tests/*.test.sh
+tests/run.sh tests/tern_stub.test.luau
+```
+
+A shared module in `plugin/` is a factory that takes `tern` and returns the module.
+`host.luau` loads it as `require("./x")(tern)`, and a test as
+`require("../plugin/x")(stub({ os = "windows" }))`, with the stand-in from
+`tests/lib/tern_stub.luau` (`runtime.os`, `getenv`, `json`). Why:
+[docs/adr/0002-shared-modules-take-tern.md](docs/adr/0002-shared-modules-take-tern.md).
 
 ## License
 
