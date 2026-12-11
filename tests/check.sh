@@ -3,7 +3,7 @@
 #   1. each .luau file in plugin/ and tests/ starts with --!strict
 #   2. plugin/, the package Tern installs, holds only package files
 #   2b. tests/fixtures/ (recorded output, the repo is public) names no home
-#      folder but `me`, nor this machine's user or host name
+#      folder but `me`, nor (outside CI) this machine's user or host name
 #   3. luau-analyze type-checks the tests
 #   4. tests/typecheck-plugin.sh: luau-lsp type-checks plugin/ against Tern's API
 #      (luau-analyze can't load types/tern.d.luau), failing on new errors only
@@ -79,6 +79,10 @@ fixtures() {
 		echo "FAIL  a home folder other than \`me\` above: scrub it to /Users/me"
 		rc=1
 	fi
+	# Only the machine that recorded a fixture can leak its own names, so CI
+	# (user `runner`, a word the tests use) skips this; the pre-commit hook
+	# on the recording machine runs it.
+	[ -z "$CI" ] || return $rc
 	for word in "$(id -un 2>/dev/null)" "$(hostname -s 2>/dev/null)"; do
 		[ "${#word}" -ge 3 ] || continue
 		if grep -nowF -- "$word" "$@"; then
