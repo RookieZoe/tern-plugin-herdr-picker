@@ -6,6 +6,8 @@
 #      folder but `me`, nor (outside CI) this machine's user or host name
 #   2c. tests/locale-keys.sh: the locale files share their keys, and every key
 #      the code names exists and every key is used
+#   2d. tests/unused-exports.sh: every re-export in plugin/ (`export type X =
+#      Module.Y`) is named by another file
 #   3. luau-analyze type-checks the tests
 #   4. tests/typecheck-plugin.sh: luau-lsp type-checks plugin/ against Tern's API
 #      (luau-analyze can't load types/tern.d.luau), failing on new errors only
@@ -104,6 +106,7 @@ step "--!strict" strict
 step "package contents" package
 step "fixtures scrubbed" fixtures
 step "locale keys" sh tests/locale-keys.sh
+step "re-exports used" sh tests/unused-exports.sh
 step "luau-analyze" analyze
 step "luau-lsp (plugin/)" sh tests/typecheck-plugin.sh
 step "tests" sh tests/run.sh

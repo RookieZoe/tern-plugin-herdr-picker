@@ -546,6 +546,12 @@ Checked against Tern 0.9.51 with a probe plugin; details in
 - On Windows, `install --force` fails with "os error 32" while Tern runs (the installed files are
   open); copy the files over the install and `tern plugin reload` instead, as
   `scripts/install-on.sh` does (2026-12-11).
+- A session daemon of its own, no window, loads a plugin's host half: `tern daemon --login --socket
+  S` with `HOME`, `TERN_CONFIG_DIR` and `TERN_DAEMON_SOCKET` pointed at a temp folder, then `tern
+  plugin link` and `tern plugin reload`. An error while host.luau or a module it requires loads
+  shows as `failed: runtime error: …` and `reload` exits 1; the window half isn't loaded.
+  `tests/tern-load.sh` does this. Checked that way: Tern's VM has `table.freeze` (Tern 0.9.51,
+  2026-12-11).
 - `tern ctl shot NAME` screenshots the live window (saved relative to the window's working
   directory, e.g. `~/target/shots/tern/live/`).
 - `tern ctl palette` opens the palette in the live window.
