@@ -3,7 +3,65 @@
 English | [简体中文](README.zh-CN.md)
 
 A Tern plugin for [herdr-core](https://herdr.dev) (`hc`): pick a running herdr-core pane, start a
-new herdr space, or add a tab to one, and open it in a Tern block.
+new herdr space, or add a tab to one, and open it in a Tern block beside the pane you're in.
+
+## Install
+
+```sh
+tern plugin install github.com/RookieZoe/tern-plugin-herdr-picker/plugin
+```
+
+This installs the latest commit on `main`; only the `plugin/` folder is copied. To update, run it
+again with `--force`. Installed before 0.4.0 from the repo root? Run it once with `--force` to switch
+to the slim copy.
+
+To pin a version, download `herdr-picker-<version>.zip` from
+[Releases](https://github.com/RookieZoe/tern-plugin-herdr-picker/releases), unzip it, and install
+the folder:
+
+```sh
+tern plugin install ./herdr-picker --force
+```
+
+Or from a local clone, using it in place while you edit it:
+
+```sh
+git clone https://github.com/RookieZoe/tern-plugin-herdr-picker
+tern plugin link ./tern-plugin-herdr-picker/plugin
+tern plugin reload herdr-picker
+```
+
+### On a remote host
+
+To use the plugin in a window attached to another machine's Tern (`tern remote`), install it on
+that machine as well as on yours. Run the same command in a shell on the host (over `ssh`, or in a
+pane of that host's session):
+
+```sh
+tern plugin install github.com/RookieZoe/tern-plugin-herdr-picker/plugin --force
+tern plugin list   # herdr-picker <version> … ready
+```
+
+Then, on the host:
+
+- Make sure `hc` is installed there and the block can find it ([below](#finding-hc-and-tern)); set
+  `HC_BIN` for the host's daemon if it lives somewhere else.
+- Keep both machines on the same plugin version; Tern doesn't check that they match. Update both
+  with `--force`.
+
+Works with macOS, Linux and Windows hosts. Open a window on the host's session and press the key, or
+run **New Herdr block** from the palette: the list should show the host's panes, not yours.
+
+## Requirements
+
+- Tern with plugin support
+- herdr-core's `hc` CLI, version with `hc ls --json`, `hc connect` (`terminal.list`), `hc attach`,
+  `hc run --label`, `hc exec` and `hc send`
+- The Herdr app is optional. Without it a new space's shell still opens in Tern; the space shows up
+  in the app once it runs. Until the app has named a new space or tab, the plugin lists it the way
+  the app would: after its folder, with the tabs numbered on (`my-app / 2`).
+
+Works on macOS, Linux and Windows.
 
 ## Usage
 
@@ -44,18 +102,7 @@ is a single row. ↵ on a space folds or unfolds it; a search keeps every match 
 
 Type to filter, ↑/↓ to move (they wrap around at either end), ↵ to attach.
 
-```
-Find a herdr-core pane…
- All 13   Agents 4   Terminals 9
-
-  ▾ ▸  media-xray-oss         3 panes  ·  ~/Codes/AI/media-xray
-    │ ✳  Tab 1     done       claude-code
-    │ >_ Tab 2                zsh
-    │ >_ Tab 3                zsh
-  ✦  api / 1       working    codex  ·  ~/Codes/api
-  >_ my-app / 1               zsh  ·  ~/Codes/my-app
-                         Close   Open below ⇧↵   Open right ↵
-```
+![Open a pane: the All, Agents and Terminals tabs over a tree of herdr spaces, each agent with its logo and status](https://github.com/RookieZoe/tern-plugin-herdr-picker/raw/main/docs/images/pick.en.jpg)
 
 A pane already attached in a Tern block, by this plugin or not, shows a check. Picking it closes the
 Herdr block and focuses that block instead of attaching again.
@@ -64,16 +111,7 @@ Herdr block and focuses that block instead of attaching again.
 
 A folder browser opens at the pane's directory:
 
-```
-New space  ~/Codes
-Filter folders, or type a path…
-
-  >_ Use ~/Codes          start the new space here
-  ▸  ..                   ~
-  ▸  api/
-  ▸  my-app/
-                                Back   Create here   Choose
-```
+![New space: a folder browser at ~/Codes with Use ~/Codes, .. and the folders under it](https://github.com/RookieZoe/tern-plugin-herdr-picker/raw/main/docs/images/space.en.jpg)
 
 ↵ on a folder goes into it, Backspace (with nothing typed) goes up, and **Use …** or **Create here**
 (⌘↵) chooses that folder and goes on to [the last step](#terminal-or-agent-cli). Type to filter the folders, or type a
@@ -92,12 +130,7 @@ it as a new space named after the folder or repo, without switching the space it
 Every herdr space that has a live pane, with its tab count and directory, so two spaces with the same
 name can be told apart:
 
-```
-Add a tab to a herdr space…
-
-  ▸  my-app            2 tabs  ·  ~/Codes/my-app
-  ▸  api               1 tab  ·  ~/Codes/api
-```
+![New tab: every herdr space with its tab count and directory](https://github.com/RookieZoe/tern-plugin-herdr-picker/raw/main/docs/images/tab.en.jpg)
 
 ↵ on a space goes on to [the last step](#terminal-or-agent-cli). The plugin starts the new
 tab's shell in the space's first pane's directory. The Herdr app shows it as the space's next tab
@@ -109,15 +142,7 @@ The last step of **New space** and **New tab** picks what the new pane runs: **T
 shell, selected first) or one of the agent CLIs installed on the host, each with its logo and where
 it was found:
 
-```
-Open the new space with  ~/Codes/my-app
-
-  >_ Terminal          a shell, as before
-  ◆  omp               omp  ·  ~/.local/bin/omp
-  ✳  Claude Code       claude  ·  ~/.local/bin/claude
-  ◎  Codex             codex  ·  ~/.n_node/bin/codex
-                                Back   Open below ⇧↵   Open right ↵
-```
+![The last step: Terminal, or an agent CLI found on the host with where it was found](https://github.com/RookieZoe/tern-plugin-herdr-picker/raw/main/docs/images/launch.en.jpg)
 
 An agent CLI starts in a shell too: the plugin types its command (`claude`, `codex`, …) into the new
 shell, so quitting the agent leaves you at a prompt in that folder. The plugin looks for omp
@@ -173,64 +198,6 @@ the folder on the phone with the newer release's.
 The block, the commands and their messages follow Tern's language: English, or Simplified Chinese
 when Tern runs in Chinese (any `zh` language tag, Traditional Chinese included). Anything not
 translated shows in English.
-
-## Requirements
-
-- Tern with plugin support
-- herdr-core's `hc` CLI, version with `hc ls --json`, `hc connect` (`terminal.list`), `hc attach`,
-  `hc run --label`, `hc exec` and `hc send`
-- The Herdr app is optional. Without it a new space's shell still opens in Tern; the space shows up
-  in the app once it runs. Until the app has named a new space or tab, the plugin lists it the way
-  the app would: after its folder, with the tabs numbered on (`my-app / 2`).
-
-Works on macOS, Linux and Windows.
-
-## Install
-
-```sh
-tern plugin install github.com/RookieZoe/tern-plugin-herdr-picker/plugin
-```
-
-This installs the latest commit on `main`; only the `plugin/` folder is copied. To update, run it
-again with `--force`. Installed before 0.4.0 from the repo root? Run it once with `--force` to switch
-to the slim copy.
-
-To pin a version, download `herdr-picker-<version>.zip` from
-[Releases](https://github.com/RookieZoe/tern-plugin-herdr-picker/releases), unzip it, and install
-the folder:
-
-```sh
-tern plugin install ./herdr-picker --force
-```
-
-Or from a local clone, using it in place while you edit it:
-
-```sh
-git clone https://github.com/RookieZoe/tern-plugin-herdr-picker
-tern plugin link ./tern-plugin-herdr-picker/plugin
-tern plugin reload herdr-picker
-```
-
-### On a remote host
-
-To use the plugin in a window attached to another machine's Tern (`tern remote`), install it on
-that machine as well as on yours. Run the same command in a shell on the host (over `ssh`, or in a
-pane of that host's session):
-
-```sh
-tern plugin install github.com/RookieZoe/tern-plugin-herdr-picker/plugin --force
-tern plugin list   # herdr-picker <version> … ready
-```
-
-Then, on the host:
-
-- Make sure `hc` is installed there and the block can find it ([below](#finding-hc-and-tern)); set
-  `HC_BIN` for the host's daemon if it lives somewhere else.
-- Keep both machines on the same plugin version; Tern doesn't check that they match. Update both
-  with `--force`.
-
-Works with macOS, Linux and Windows hosts. Open a window on the host's session and press the key, or
-run **New Herdr block** from the palette: the list should show the host's panes, not yours.
 
 ## Finding `hc` and `tern`
 

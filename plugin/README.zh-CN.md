@@ -3,13 +3,66 @@
 [English](README.md) | 简体中文
 
 一个用于 [herdr-core](https://herdr.dev)（`hc`）的 Tern 插件：挑选一个正在运行的 herdr-core 窗格、新建一个
-herdr space，或者给某个 space 加一个标签页，然后在 Tern 的 block 里打开它。
+herdr space，或者给某个 space 加一个标签页，然后在你所在窗格旁的 Tern block 里打开它。
+
+## 安装
+
+```sh
+tern plugin install github.com/RookieZoe/tern-plugin-herdr-picker/plugin
+```
+
+这会安装 `main` 上的最新提交，只复制 `plugin/` 文件夹。要更新，加 `--force` 再运行一次。0.4.0 之前从仓库根目录安装过？
+加 `--force` 运行一次，换成精简版。
+
+要固定某个版本，从 [Releases](https://github.com/RookieZoe/tern-plugin-herdr-picker/releases) 下载
+`herdr-picker-<version>.zip`，解压后安装该文件夹：
+
+```sh
+tern plugin install ./herdr-picker --force
+```
+
+或者从本地克隆安装，边改边用：
+
+```sh
+git clone https://github.com/RookieZoe/tern-plugin-herdr-picker
+tern plugin link ./tern-plugin-herdr-picker/plugin
+tern plugin reload herdr-picker
+```
+
+### 在远程主机上
+
+要在连接到另一台机器的 Tern（`tern remote`）的窗口里使用插件，除了你自己的机器，那台机器上也要装。在主机的 shell 里
+（通过 `ssh`，或在该主机会话的某个窗格里）运行同样的命令：
+
+```sh
+tern plugin install github.com/RookieZoe/tern-plugin-herdr-picker/plugin --force
+tern plugin list   # herdr-picker <version> … ready
+```
+
+然后在主机上：
+
+- 确认那里装了 `hc`，并且 block 能找到它（[见下文](#查找-hc-和-tern)）；如果它在别的位置，给主机的 daemon 设置 `HC_BIN`。
+- 两台机器保持同一个插件版本；Tern 不会检查两边是否一致。两边都用 `--force` 更新。
+
+支持 macOS、Linux 和 Windows 主机。在该主机的会话上打开一个窗口，按快捷键或在命令面板运行 **New Herdr block**：
+列表里应该是主机的窗格，而不是你本机的。
+
+## 环境要求
+
+- 支持插件的 Tern
+- herdr-core 的 `hc` CLI，版本需支持 `hc ls --json`、`hc connect`（`terminal.list`）、`hc attach`、`hc run --label`、`hc exec` 和 `hc send`
+- Herdr app 可选。没有它，新 space 的 shell 照样会在 Tern 里打开；app 运行后该 space 才会在 app 里显示出来。
+  在 app 给新 space 或标签页起名之前，插件按 app 的规则显示它：用文件夹名，标签页接着编号（`my-app / 2`）。
+
+支持 macOS、Linux 和 Windows。
 
 ## 用法
 
 按 **⌘⇧H**（Linux 和 Windows 上是 **Ctrl+Alt+H**），或在命令面板里运行 **Herdr: open**：Herdr block
 会以卡片形式浮在整个标签页上方。它提供 **Open a pane**、**New space** 和 **New tab** 三项；每一项都在同一张卡片里继续，
 Esc 返回上一步，在第一步时则关闭卡片，点击卡片外面也会关闭。
+
+本文用英文界面名称（截图是中文界面），对照表见[语言](#语言)。
 
 最后一步决定新窗格开在哪里，位置以你原来所在的窗格为准：↵（**Open right**）开在它右侧，⇧↵（**Open below**）开在它下方。
 会话里还没有任何 block 时，这个键改为在单独的标签页里打开 block，最后得到的窗格会取代 block 的位置。
@@ -39,18 +92,7 @@ herdr-core 里的终端会继续运行。
 
 直接输入即可过滤，↑/↓ 移动（到两端会循环），↵ 连接。
 
-```
-Find a herdr-core pane…
- All 13   Agents 4   Terminals 9
-
-  ▾ ▸  media-xray-oss         3 panes  ·  ~/Codes/AI/media-xray
-    │ ✳  Tab 1     done       claude-code
-    │ >_ Tab 2                zsh
-    │ >_ Tab 3                zsh
-  ✦  api / 1       working    codex  ·  ~/Codes/api
-  >_ my-app / 1               zsh  ·  ~/Codes/my-app
-                         Close   Open below ⇧↵   Open right ↵
-```
+![打开窗格：全部、Agent、终端三个标签下按 herdr space 排成的树，每个 agent 带图标和状态](https://github.com/RookieZoe/tern-plugin-herdr-picker/raw/main/docs/images/pick.zh.jpg)
 
 已经在某个 Tern block 里连接着的窗格（不论是不是本插件打开的）会显示一个勾。选中它会关闭 Herdr block
 并聚焦那个 block，而不是再连接一次。
@@ -59,16 +101,7 @@ Find a herdr-core pane…
 
 在当前窗格的目录打开一个文件夹浏览器：
 
-```
-New space  ~/Codes
-Filter folders, or type a path…
-
-  >_ Use ~/Codes          start the new space here
-  ▸  ..                   ~
-  ▸  api/
-  ▸  my-app/
-                                Back   Create here   Choose
-```
+![新建 space：位于 ~/Codes 的文件夹浏览器，列出“使用 ~/Codes”、.. 和其下的文件夹](https://github.com/RookieZoe/tern-plugin-herdr-picker/raw/main/docs/images/space.zh.jpg)
 
 在文件夹上按 ↵ 进入，（没输入内容时）按 Backspace 返回上一级，**Use …** 或 **Create here**（⌘↵）选定当前文件夹，
 进入[最后一步](#终端还是-agent-cli)。输入文字可过滤文件夹，输入以 `/` 或 `~` 开头的路径可直接跳过去（Windows 上还可以是 `D:\…`，或只输
@@ -84,12 +117,7 @@ space，但不会切换当前显示的 space。
 
 列出所有有存活窗格的 herdr space，附上标签页数和目录，这样同名的两个 space 也能区分开：
 
-```
-Add a tab to a herdr space…
-
-  ▸  my-app            2 tabs  ·  ~/Codes/my-app
-  ▸  api               1 tab  ·  ~/Codes/api
-```
+![新建标签页：所有 herdr space，附标签页数和目录](https://github.com/RookieZoe/tern-plugin-herdr-picker/raw/main/docs/images/tab.zh.jpg)
 
 在 space 上按 ↵ 进入[最后一步](#终端还是-agent-cli)。新标签页的 shell 在该 space 第一个窗格的目录里启动。
 Herdr app 会把它显示为该 space 的下一个标签页（`my-app / 3`）。所有窗格都已结束的 space 不会列出。
@@ -99,15 +127,7 @@ Herdr app 会把它显示为该 space 的下一个标签页（`my-app / 3`）。
 **New space** 和 **New tab** 的最后一步选择新窗格运行什么：**Terminal**（普通 shell，默认选中），或主机上已安装的某个
 agent CLI，每行带它的图标和找到它的路径：
 
-```
-Open the new space with  ~/Codes/my-app
-
-  >_ Terminal          a shell, as before
-  ◆  omp               omp  ·  ~/.local/bin/omp
-  ✳  Claude Code       claude  ·  ~/.local/bin/claude
-  ◎  Codex             codex  ·  ~/.n_node/bin/codex
-                                Back   Open below ⇧↵   Open right ↵
-```
+![最后一步：终端，或主机上找到的 agent CLI 及其路径](https://github.com/RookieZoe/tern-plugin-herdr-picker/raw/main/docs/images/launch.zh.jpg)
 
 agent CLI 也是在 shell 里启动的：插件把它的命令（`claude`、`codex` 等）输入到新 shell 中，所以退出 agent 后会回到该
 文件夹的提示符。插件在 Herdr block 打开时就开始查找 omp（Tern 自带的 agent，排在最前）、Claude Code、Codex、
@@ -163,57 +183,6 @@ block、两个命令和各种提示都跟随 Tern 的语言：英文，或 Tern 
 | working / needs input / done / idle | 工作中 / 等待输入 / 已完成 / 空闲 |
 | Use … / Create here | 使用 … / 在此新建 |
 | Close / Back / Open / Choose / Add tab | 关闭 / 返回 / 打开 / 选择 / 加标签页 |
-
-## 环境要求
-
-- 支持插件的 Tern
-- herdr-core 的 `hc` CLI，版本需支持 `hc ls --json`、`hc connect`（`terminal.list`）、`hc attach`、`hc run --label`、`hc exec` 和 `hc send`
-- Herdr app 可选。没有它，新 space 的 shell 照样会在 Tern 里打开；app 运行后该 space 才会在 app 里显示出来。
-  在 app 给新 space 或标签页起名之前，插件按 app 的规则显示它：用文件夹名，标签页接着编号（`my-app / 2`）。
-
-支持 macOS、Linux 和 Windows。
-
-## 安装
-
-```sh
-tern plugin install github.com/RookieZoe/tern-plugin-herdr-picker/plugin
-```
-
-这会安装 `main` 上的最新提交，只复制 `plugin/` 文件夹。要更新，加 `--force` 再运行一次。0.4.0 之前从仓库根目录安装过？
-加 `--force` 运行一次，换成精简版。
-
-要固定某个版本，从 [Releases](https://github.com/RookieZoe/tern-plugin-herdr-picker/releases) 下载
-`herdr-picker-<version>.zip`，解压后安装该文件夹：
-
-```sh
-tern plugin install ./herdr-picker --force
-```
-
-或者从本地克隆安装，边改边用：
-
-```sh
-git clone https://github.com/RookieZoe/tern-plugin-herdr-picker
-tern plugin link ./tern-plugin-herdr-picker/plugin
-tern plugin reload herdr-picker
-```
-
-### 在远程主机上
-
-要在连接到另一台机器的 Tern（`tern remote`）的窗口里使用插件，除了你自己的机器，那台机器上也要装。在主机的 shell 里
-（通过 `ssh`，或在该主机会话的某个窗格里）运行同样的命令：
-
-```sh
-tern plugin install github.com/RookieZoe/tern-plugin-herdr-picker/plugin --force
-tern plugin list   # herdr-picker <version> … ready
-```
-
-然后在主机上：
-
-- 确认那里装了 `hc`，并且 block 能找到它（[见下文](#查找-hc-和-tern)）；如果它在别的位置，给主机的 daemon 设置 `HC_BIN`。
-- 两台机器保持同一个插件版本；Tern 不会检查两边是否一致。两边都用 `--force` 更新。
-
-支持 macOS、Linux 和 Windows 主机。在该主机的会话上打开一个窗口，按快捷键或在命令面板运行 **New Herdr block**：
-列表里应该是主机的窗格，而不是你本机的。
 
 ## 查找 `hc` 和 `tern`
 

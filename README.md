@@ -1,64 +1,66 @@
-# Herdr Picker
+<p align="center">
+  <img src="docs/images/hero.en.svg" width="100%" alt="Herdr Picker, a Tern plugin: press ⌘⇧H, pick a herdr-core pane by its agent status, and it opens beside the pane you're in">
+</p>
 
-English | [简体中文](README.zh-CN.md)
+<p align="center">English | <a href="README.zh-CN.md">简体中文</a></p>
 
-A Tern plugin for [herdr-core](https://herdr.dev) (`hc`): pick a running herdr-core pane, start a
-new herdr space, or add a tab to one, and open it in a Tern block.
+Herdr Picker is a Tern plugin for [herdr-core](https://herdr.dev) (`hc`). Press
+**⌘⇧H** (**Ctrl+Alt+H** on Linux and Windows) and a card opens over the tab. **Open a pane** lists every
+running herdr-core pane grouped by herdr space, with each agent's logo and status; pick one and it opens on the
+right of the pane you were in (or below it, with ⇧↵), attached with `hc attach`.
 
-![Open a pane: every herdr-core pane with its agent's logo and status, grouped by herdr space](docs/images/showcase-agents.en.jpg)
+![Open a pane: every herdr-core pane grouped by herdr space, with agent logos and statuses such as working, needs input and done](docs/images/pick.en.jpg)
 
-![New space and New tab: start a herdr space in a folder, or add a tab to one](docs/images/showcase-space-tab.en.jpg)
+## What it does
+
+- **Open a pane**: attach to any live herdr-core pane. Filter by typing, or narrow to **Agents** or
+  **Terminals**. A pane already open in Tern gets the focus instead of a second copy.
+- **New space**: browse to a folder and start a herdr space there.
+- **New tab**: add a tab to an existing herdr space.
+
+New space and New tab end by asking what the new pane runs: a plain shell, or one of the agent CLIs
+installed on the host (Claude Code, Codex, Gemini CLI, omp and 18 more).
+
+<p>
+  <img src="docs/images/space.en.jpg" width="49%" alt="New space: a folder browser with Use ~/Codes and the folders under it">
+  <img src="docs/images/launch.en.jpg" width="49%" alt="Open the new space with: Terminal, or an agent CLI found on the host such as omp, Claude Code, Codex or Gemini CLI">
+</p>
+
+## Install
 
 ```sh
 tern plugin install github.com/RookieZoe/tern-plugin-herdr-picker/plugin
 ```
 
-For a window attached to a remote Tern host, install it on both machines:
+It works on macOS, Linux and Windows, and needs herdr-core's `hc`. For a window
+attached to a remote Tern host, install it on both machines:
 [On a remote host](plugin/README.md#on-a-remote-host).
 
-Usage, requirements and limitations: [plugin/README.md](plugin/README.md).
-
-## Repository layout
-
-- `plugin/`: the plugin package, the only folder Tern installs.
-- `docs/`: Tern plugin API findings, research notes (`docs/research/`) and decision records.
-- `tests/`: Luau tests of the plugin's shared modules, outside the package.
-- `types/`: Tern's plugin API types (`tern plugin types types` refreshes them).
-- `scripts/`: development helpers.
-- `GLOSSARY.md`: the terms used in code and docs.
+Keys, every step, remote hosts, the phone and limitations: [plugin/README.md](plugin/README.md).
 
 ## Development
 
-The tests run with the [Luau](https://luau.org) CLI (`brew install luau`):
+`plugin/` is the package Tern installs; tests, types and docs stay outside it.
 
 ```sh
-tests/run.sh                          # every tests/*.test.luau, then tests/*.test.sh
-tests/run.sh tests/tern_stub.test.luau
+git config core.hooksPath .githooks   # once per clone: the pre-commit hook runs tests/check.sh
+tests/check.sh                        # every check the hook and CI run
+tests/run.sh tests/paths.test.luau    # one test file
 ```
 
-A shared module in `plugin/` is a factory that takes `tern` and returns the module.
-`host.luau` loads it as `require("./x")(tern)`, and a test as
-`require("../plugin/x")(stub({ os = "windows" }))`, with the stand-in from
-`tests/lib/tern_stub.luau` (`runtime.os`, `getenv`, `json`, `i18n.t`, `fs.exists`, `fs.list`). Each
-mode of the Herdr block is such a module, `mode_<name>.luau`, which also takes the Host actions
-host.luau carries out, so a test builds it with a fake Host (`tests/modes.test.luau`). Why:
-[docs/adr/0002-shared-modules-take-tern.md](docs/adr/0002-shared-modules-take-tern.md).
+The tests run with the [Luau](https://luau.org) CLI (`brew install luau`); `tests/check.sh` also
+type-checks `plugin/` with [luau-lsp](https://github.com/JohnnyMorganz/luau-lsp/releases) against
+Tern's API types in `types/` (`tern plugin types types` refreshes them). A shared module in `plugin/`
+is a factory that takes `tern`, so a test loads it with a stand-in:
+[docs/adr/0002-shared-modules-take-tern.md](docs/adr/0002-shared-modules-take-tern.md). The hook
+also refuses a staged `README.md` without its `README.zh-CN.md`.
 
-`tests/check.sh` runs everything the pre-commit hook and CI run: the tests, `luau-analyze` on
-the tests, `--!strict` on every `.luau` file, and `plugin/` holding only package files. Turn the
-hook on once per clone with `git config core.hooksPath .githooks`; it also refuses a staged
-`README.md` without its `README.zh-CN.md`. `luau-analyze` can't load Tern's API types, so
-`tests/typecheck-plugin.sh` checks `plugin/` with
-[luau-lsp](https://github.com/JohnnyMorganz/luau-lsp/releases) against `types/tern.d.luau`, and
-fails only on errors not in `tests/luau-lsp-baseline.txt` (`--baseline` rewrites that file once
-errors are fixed).
+To try a change for real, `scripts/install-on.sh <ssh host>` installs this checkout on a Linux, macOS
+or Windows test host, and `tests/probe-tern-ls.sh` shows how the live session's blocks read back as
+Terminals.
 
-To try a change for real:
-
-```sh
-tests/probe-tern-ls.sh               # how the live session's blocks read back as Terminals
-scripts/install-on.sh <ssh host>     # install this checkout on a Linux, macOS or Windows test host
-```
+[`docs/`](docs/) holds the Tern plugin API findings, research notes and decision records;
+[`GLOSSARY.md`](GLOSSARY.md) the terms used in code and docs.
 
 ## License
 
