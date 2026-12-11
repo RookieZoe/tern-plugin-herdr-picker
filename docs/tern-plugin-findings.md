@@ -140,7 +140,8 @@ Checked on macOS with Tern 0.9.35, 2026-11-25/26, first with a throwaway probe p
   reported itself idle with OSC 7501: the plugin starts
   `/bin/sh -c "printf '\033]7501;state=idle\007'; exec \"$0\" attach \"$1\"" <hc> <addr>`.
   Since 0.5.8 the window's link route runs the same line for a POSIX host; since 0.5.9 a Windows
-  host's `hc attach` from the link route is marked idle too (`plugin/split_command.luau` builds both).
+  host's `hc attach` from the link route is marked idle too (`plugin/split_command.luau` builds both;
+  checked on ZOE-PC 2026-12-11: an attach and two New space/tab Splits from the glimpse closed without asking).
   Checked on the Mac's live session (2026-12-11): `tern ls --json` reports the plugin's Splits as
   `/bin/sh -c 'printf '\''\033]7501;state=idle\007'\''; exec "$0" attach "$1"' '/Users/…/hc' t52`,
   with the hc path quoted or bare.
