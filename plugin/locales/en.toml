@@ -22,6 +22,10 @@ space_noun = "folders"
 space_title = "New space"
 tab_placeholder = "Add a tab to a herdr space…"
 tab_noun = "spaces"
+launch_placeholder = "Open with…"
+launch_noun = "choices"
+launch_title_space = "Open the new space with"
+launch_title_tab = "Open the new tab with"
 
 [action]
 choose = "Choose"
@@ -65,6 +69,14 @@ not_folder_reason = "Not a folder"
 drives = "Drives"
 drive_not_ready = "not ready"
 drive_not_ready_reason = "Not ready"
+
+[launch]
+terminal = "Terminal"
+terminal_detail = "a shell, as before"
+detecting = "Looking for agent CLIs…"
+detecting_reason = "Still looking"
+failed = "Couldn't look for agent CLIs"
+failed_reason = "hc exec failed"
 
 [error]
 timed_out = "timed out"

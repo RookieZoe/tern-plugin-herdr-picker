@@ -11,6 +11,10 @@ What a Terminal is running right now (`zsh`, `nvim`, `claude`), by its command n
 A Terminal that reports an agent status, or whose Program is a known AI coding CLI (`claude`, `codex`, `opencode`, `agy`). Listed under Agents; every other Terminal, an unknown program included, is listed under Terminals.
 _Avoid_: agent pane
 
+**Agent CLI**
+An AI coding CLI installed on the machine (`claude`, `codex`, `agy`), which a new Terminal can be started with instead of a plain shell. Not a Terminal: once started, the Terminal running it is an Agent.
+_Avoid_: agent (for this thing)
+
 **Space**
 A named piece of work in the Herdr desktop app, holding Tabs. A Terminal belongs to at most one Space.
 

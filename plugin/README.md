@@ -76,7 +76,7 @@ Filter folders, or type a path…
 ```
 
 ↵ on a folder goes into it, Backspace (with nothing typed) goes up, and **Use …** or **Create here**
-(⌘↵) starts the space there (⇧↵ or ⌘⇧↵ to open it below). Type to filter the folders, or type a
+(⌘↵) chooses that folder and goes on to [the last step](#terminal-or-agent-cli). Type to filter the folders, or type a
 path starting with `/` or `~` to jump to it (on Windows also `D:\…`, or just `D:`). Folders starting
 with `.` aren't listed; type their path instead.
 
@@ -85,8 +85,7 @@ drive goes to its root, and Esc or Backspace goes back to the folder you came fr
 isn't ready, such as an empty card reader, is shown but can't be picked.
 
 The plugin starts a shell in that folder through `hc` and opens it. The Herdr app shows
-it as a new space named after the folder or repo, without switching the space it's showing. To run
-an agent there, start it in the new shell.
+it as a new space named after the folder or repo, without switching the space it's showing.
 
 ### New tab
 
@@ -100,9 +99,34 @@ Add a tab to a herdr space…
   ▸  api               1 tab  ·  ~/Codes/api
 ```
 
-The plugin starts a shell in the space's first pane's directory and opens it. The Herdr
-app shows it as the space's next tab (`my-app / 3`). A space whose panes have all finished isn't
-listed.
+↵ on a space goes on to [the last step](#terminal-or-agent-cli). The plugin starts the new
+tab's shell in the space's first pane's directory. The Herdr app shows it as the space's next tab
+(`my-app / 3`). A space whose panes have all finished isn't listed.
+
+### Terminal or agent CLI
+
+The last step of **New space** and **New tab** picks what the new pane runs: **Terminal** (a plain
+shell, selected first) or one of the agent CLIs installed on the host, each with its logo and where
+it was found:
+
+```
+Open the new space with  ~/Codes/my-app
+
+  >_ Terminal          a shell, as before
+  ◆  omp               omp  ·  ~/.local/bin/omp
+  ✳  Claude Code       claude  ·  ~/.local/bin/claude
+  ◎  Codex             codex  ·  ~/.n_node/bin/codex
+                                Back   Open below ⇧↵   Open right ↵
+```
+
+An agent CLI starts in a shell too: the plugin types its command (`claude`, `codex`, …) into the new
+shell, so quitting the agent leaves you at a prompt in that folder. The plugin looks for omp
+(Tern's own agent, listed first), Claude Code, Codex, Gemini CLI, GitHub Copilot CLI, Cursor CLI
+(`cursor-agent`), OpenCode, Kimi Code, Qwen Code, Grok CLI, Antigravity (`agy`), Devin, Kilo Code,
+Hermes Agent, Pi, Amp, Crush, Qoder CLI (`qodercli`), Droid, Aider, Auggie and Cline, on
+herdr-core's `PATH` (through `hc exec`), as soon as the Herdr block opens. A host with none of them skips this step, and the space or tab opens
+as a plain shell right away. If the lookup fails, only **Terminal** is offered. Esc goes back to the
+folder or the space list.
 
 ### Remote hosts and the phone
 
@@ -153,8 +177,8 @@ translated shows in English.
 ## Requirements
 
 - Tern with plugin support
-- herdr-core's `hc` CLI, version with `hc ls --json`, `hc connect` (`terminal.list`), `hc attach`
-  and `hc run --label`
+- herdr-core's `hc` CLI, version with `hc ls --json`, `hc connect` (`terminal.list`), `hc attach`,
+  `hc run --label`, `hc exec` and `hc send`
 - The Herdr app is optional. Without it a new space's shell still opens in Tern; the space shows up
   once the app runs.
 

@@ -21,6 +21,10 @@ space_noun = "文件夹"
 space_title = "新建 space"
 tab_placeholder = "给 herdr space 加标签页…"
 tab_noun = "space"
+launch_placeholder = "用什么打开…"
+launch_noun = "选项"
+launch_title_space = "新 space 用什么打开"
+launch_title_tab = "新标签页用什么打开"
 
 [action]
 choose = "选择"
@@ -64,6 +68,14 @@ not_folder_reason = "不是文件夹"
 drives = "驱动器"
 drive_not_ready = "未就绪"
 drive_not_ready_reason = "未就绪"
+
+[launch]
+terminal = "终端"
+terminal_detail = "一个 shell，和以前一样"
+detecting = "正在查找 Agent CLI…"
+detecting_reason = "仍在查找"
+failed = "无法查找 Agent CLI"
+failed_reason = "hc exec 失败"
 
 [error]
 timed_out = "超时"

@@ -70,15 +70,15 @@ Filter folders, or type a path…
                                 Back   Create here   Choose
 ```
 
-在文件夹上按 ↵ 进入，（没输入内容时）按 Backspace 返回上一级，**Use …** 或 **Create here**（⌘↵）在当前位置新建
-space（按 ⇧↵ 或 ⌘⇧↵ 则开在下方）。输入文字可过滤文件夹，输入以 `/` 或 `~` 开头的路径可直接跳过去（Windows 上还可以是 `D:\…`，或只输
+在文件夹上按 ↵ 进入，（没输入内容时）按 Backspace 返回上一级，**Use …** 或 **Create here**（⌘↵）选定当前文件夹，
+进入[最后一步](#终端还是-agent-cli)。输入文字可过滤文件夹，输入以 `/` 或 `~` 开头的路径可直接跳过去（Windows 上还可以是 `D:\…`，或只输
 `D:`）。以 `.` 开头的文件夹不会列出，需要直接输入路径。
 
 在 Windows 主机上，在盘符根目录（`C:\`）选 **..** 会列出所有驱动器及其卷标；在驱动器上按 ↵ 进入它的根目录，
 Esc 或 Backspace 回到原来的文件夹。未就绪的驱动器（比如空的读卡器）会显示，但不能选。
 
 插件通过 `hc` 在该文件夹里启动一个 shell 并打开它。Herdr app 会把它显示为一个以该文件夹或仓库命名的新
-space，但不会切换当前显示的 space。要在那里运行 agent，就在新 shell 里启动它。
+space，但不会切换当前显示的 space。
 
 ### New tab
 
@@ -91,8 +91,30 @@ Add a tab to a herdr space…
   ▸  api               1 tab  ·  ~/Codes/api
 ```
 
-插件在该 space 第一个窗格的目录里启动一个 shell 并打开它。Herdr app 会把它显示为该 space 的下一个标签页
-（`my-app / 3`）。所有窗格都已结束的 space 不会列出。
+在 space 上按 ↵ 进入[最后一步](#终端还是-agent-cli)。新标签页的 shell 在该 space 第一个窗格的目录里启动。
+Herdr app 会把它显示为该 space 的下一个标签页（`my-app / 3`）。所有窗格都已结束的 space 不会列出。
+
+### 终端还是 agent CLI
+
+**New space** 和 **New tab** 的最后一步选择新窗格运行什么：**Terminal**（普通 shell，默认选中），或主机上已安装的某个
+agent CLI，每行带它的图标和找到它的路径：
+
+```
+Open the new space with  ~/Codes/my-app
+
+  >_ Terminal          a shell, as before
+  ◆  omp               omp  ·  ~/.local/bin/omp
+  ✳  Claude Code       claude  ·  ~/.local/bin/claude
+  ◎  Codex             codex  ·  ~/.n_node/bin/codex
+                                Back   Open below ⇧↵   Open right ↵
+```
+
+agent CLI 也是在 shell 里启动的：插件把它的命令（`claude`、`codex` 等）输入到新 shell 中，所以退出 agent 后会回到该
+文件夹的提示符。插件在 Herdr block 打开时就开始查找 omp（Tern 自带的 agent，排在最前）、Claude Code、Codex、
+Gemini CLI、GitHub Copilot CLI、Cursor CLI（`cursor-agent`）、OpenCode、Kimi Code、Qwen Code、Grok CLI、Antigravity
+（`agy`）、Devin、Kilo Code、Hermes Agent、Pi、Amp、Crush、Qoder CLI（`qodercli`）、Droid、Aider、Auggie 和 Cline，
+查的是 herdr-core 的 `PATH`（通过 `hc exec`）。主机上一个都没有时跳过这一步，space 或标签页直接以普通 shell 打开。查找失败时只提供
+**Terminal**。按 Esc 回到文件夹或 space 列表。
 
 ### 远程主机和手机
 
@@ -145,7 +167,7 @@ block、两个命令和各种提示都跟随 Tern 的语言：英文，或 Tern 
 ## 环境要求
 
 - 支持插件的 Tern
-- herdr-core 的 `hc` CLI，版本需支持 `hc ls --json`、`hc connect`（`terminal.list`）、`hc attach` 和 `hc run --label`
+- herdr-core 的 `hc` CLI，版本需支持 `hc ls --json`、`hc connect`（`terminal.list`）、`hc attach`、`hc run --label`、`hc exec` 和 `hc send`
 - Herdr app 可选。没有它，新 space 的 shell 照样会在 Tern 里打开；app 运行后该 space 才会显示出来。
 
 支持 macOS、Linux 和 Windows。

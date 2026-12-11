@@ -9,6 +9,8 @@
 --   pick   herdr-core terminals, All / Agents / Terminals, opened in a split
 --   space  a folder browser; starts a shell there as a new herdr space
 --   tab    the herdr spaces with a live terminal; adds a tab to one
+-- New space and New tab end in a last step (`launch`, never a launch arg):
+-- a plain shell, or an Agent CLI found on this host, typed into that shell.
 --
 -- Opened as a glimpse over the tab (`beside=<pane> `, see window.luau), the
 -- block ends by closing and having the window split that pane: Enter opens
@@ -46,24 +48,47 @@ local function known(agent: boolean, icon: string?, names: { string })
 	end
 end
 
--- Agents
-known(true, "provider-anthropic", { "claude", "claude-code" })
-known(true, "provider-openai-codex", { "codex" })
-known(true, "provider-gemini", { "gemini", "gemini-cli" })
-known(true, "provider-github-copilot", { "copilot", "github-copilot" })
-known(true, "provider-cursor", { "cursor", "cursor-agent" })
-known(true, "provider-opencode", { "opencode" })
-known(true, "provider-kimi-code", { "kimi", "kimi-cli", "kimi-code" })
-known(true, "provider-qwen-portal", { "qwen", "qwen-code" })
-known(true, "provider-xai", { "grok", "grok-cli" })
-known(true, "provider-google-antigravity", { "agy", "antigravity" })
-known(true, "provider-devin", { "devin" })
-known(true, "provider-kilo", { "kilo", "kilocode", "kilo-code" })
+-- Agent CLIs, in the order the last step of New space / New tab lists them.
+-- `commands` are the names a new terminal can start it by, tried in order;
+-- `aliases` only name it when it runs (`cursor`, `antigravity`, `kiro` and
+-- `qoder` are also the editors' own launchers, so they are never started).
+-- omp, Tern's own agent, comes first.
+type AgentCli = { name: string, icon: string?, commands: { string }, aliases: { string }? }
+
+local AGENT_CLIS: { AgentCli } = {
+	{ name = "omp", icon = "app-omp", commands = { "omp" } },
+	{ name = "Claude Code", icon = "provider-anthropic", commands = { "claude", "claude-code" } },
+	{ name = "Codex", icon = "provider-openai-codex", commands = { "codex" } },
+	{ name = "Gemini CLI", icon = "provider-gemini", commands = { "gemini", "gemini-cli" } },
+	{ name = "GitHub Copilot CLI", icon = "provider-github-copilot", commands = { "copilot", "github-copilot" } },
+	{ name = "Cursor CLI", icon = "provider-cursor", commands = { "cursor-agent" }, aliases = { "cursor" } },
+	{ name = "OpenCode", icon = "provider-opencode", commands = { "opencode" } },
+	{ name = "Kimi Code", icon = "provider-kimi-code", commands = { "kimi", "kimi-cli", "kimi-code" } },
+	{ name = "Qwen Code", icon = "provider-qwen-portal", commands = { "qwen", "qwen-code" } },
+	{ name = "Grok CLI", icon = "provider-xai", commands = { "grok", "grok-cli" } },
+	{ name = "Antigravity", icon = "provider-google-antigravity", commands = { "agy" }, aliases = { "antigravity" } },
+	{ name = "Devin", icon = "provider-devin", commands = { "devin" } },
+	{ name = "Kilo Code", icon = "provider-kilo", commands = { "kilo", "kilocode", "kilo-code" } },
+	{ name = "Hermes Agent", icon = "app-hermes", commands = { "hermes" } },
+	{ name = "Pi", icon = "pi-mark", commands = { "pi" } },
+	{ name = "Amp", commands = { "amp" } },
+	{ name = "Crush", commands = { "crush" } },
+	{ name = "Qoder CLI", commands = { "qodercli" }, aliases = { "qoder" } },
+	{ name = "Droid", commands = { "droid" } },
+	{ name = "Aider", commands = { "aider" } },
+	{ name = "Auggie", commands = { "auggie" } },
+	{ name = "Cline", commands = { "cline" } },
+}
+
+for _, a in AGENT_CLIS do
+	known(true, a.icon, a.commands)
+	known(true, a.icon, a.aliases or {})
+end
+-- Agents recognised when they run but never offered: `ollama` serves models
+-- rather than coding, and bare `goose` and `kiro-cli` print their help
+-- instead of starting a session.
 known(true, "provider-ollama", { "ollama" })
-known(true, "app-hermes", { "hermes" })
-known(true, "app-omp", { "omp" })
-known(true, "pi-mark", { "pi" })
-known(true, nil, { "amp", "goose", "crush", "kiro", "kiro-cli", "qoder", "qodercli", "droid", "aider", "auggie", "cline" })
+known(true, nil, { "goose", "kiro", "kiro-cli" })
 -- Tools
 known(false, "app-vim", { "vim", "nvim", "vi" })
 known(false, "app-helix", { "hx", "helix" })
@@ -135,6 +160,13 @@ type Space = { id: string, name: string, cwd: string, tabs: number }
 -- A Windows drive, as the New space browser lists them above the drive roots.
 type Drive = { root: string, kind: string, ready: boolean, label: string }
 
+-- An Agent CLI found on this host: the command that starts it, and where.
+type Found = { cli: AgentCli, command: string, path: string }
+
+-- The last step of New space / New tab: where the new terminal starts, and
+-- the mode Esc goes back to.
+type Launch = { dir: string, space: string?, name: string?, from: string }
+
 type State = {
 	mode: string,
 	entry: string, -- the mode the block opened in; Esc there closes it
@@ -154,6 +186,9 @@ type State = {
 	side: string,
 	attached: { [string]: number }, -- address → the Tern block running `hc attach` on it
 	collapsed: { [string]: boolean }, -- pick: space groups folded shut
+	clis: { Found }?, -- the Agent CLIs installed here; nil until detected
+	clis_failed: boolean, -- detection failed: only the plain terminal is offered
+	launch: Launch?, -- launch: what the chosen row starts
 	busy: boolean,
 	cx: BlockCx,
 }
@@ -383,6 +418,67 @@ local function random_hex(cb: (hex: string?) -> ())
 		else
 			cb(string.sub(hex, 1, 64))
 		end
+	end)
+end
+
+-- Finds the Agent CLIs installed on this host, into `s.clis` (or sets
+-- `s.clis_failed`), then renders. It asks through `hc exec`, so the lookup
+-- uses herdr-core's PATH, the one the new terminal gets, not the daemon's
+-- bare system PATH. One line per command found: name, tab, path.
+local function detect_clis(s: State)
+	local hc = hc_bin()
+	if not hc then
+		s.clis_failed = true
+		return
+	end
+	local names: { string } = {}
+	for _, a in AGENT_CLIS do
+		for _, c in a.commands do
+			table.insert(names, c)
+		end
+	end
+	local argv: { string }
+	if WINDOWS then
+		-- `-Command` exits 1 when its last statement failed, and a name not
+		-- found fails Get-Command, hence the closing `exit 0`.
+		argv = {
+			hc, "exec", "powershell.exe", "-NoProfile", "-Command",
+			"foreach ($c in @('" .. table.concat(names, "','") .. "')) { "
+				.. "$p = Get-Command $c -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; "
+				.. "if ($p) { $c + [char]9 + $p.Source } }; exit 0",
+		}
+	else
+		argv = { hc, "exec", "/bin/sh", "-c",
+			[[for c do p=$(command -v "$c") && printf '%s\t%s\n' "$c" "$p"; done; exit 0]], "sh" }
+		for _, c in names do
+			table.insert(argv, c)
+		end
+	end
+	run(argv, nil, function(ok, out, err)
+		if not ok then
+			log("agent CLI detection failed", err)
+			s.clis_failed = true
+			s.cx:render()
+			return
+		end
+		local where: { [string]: string } = {}
+		for line in string.gmatch(out, "[^\r\n]+") do
+			local c, p = string.match(line, "^(%S+)\t(.+)$")
+			if c and p then
+				where[c] = trim(p)
+			end
+		end
+		local found: { Found } = {}
+		for _, a in AGENT_CLIS do
+			for _, c in a.commands do
+				if where[c] then
+					table.insert(found, { cli = a, command = c, path = where[c] })
+					break
+				end
+			end
+		end
+		s.clis = found
+		s.cx:render()
 	end)
 end
 
@@ -780,8 +876,9 @@ end
 -- Starts a shell in `dir` under `space` and a tab the Herdr app doesn't know
 -- yet, then opens it. Without `space`, a fresh id makes a new space
 -- (docs/adr/0001). Ids are "sp"/"tb" .. 32 hex digits, the shape of the
--- Herdr app's own.
-local function start_shell(s: State, dir: string, space: string?)
+-- Herdr app's own. With `command` (an Agent CLI's), it is typed into the new
+-- shell, so quitting the agent leaves the shell in that folder.
+local function start_shell(s: State, dir: string, space: string?, command: string?)
 	local hc = hc_bin()
 	if not hc then
 		s.cx:toast("error", t("error.no_hc_toast"), t("error.no_hc_hint"))
@@ -819,9 +916,35 @@ local function start_shell(s: State, dir: string, space: string?)
 				s.cx:render()
 				return
 			end
-			open_pane(s, doc.address, dir)
+			local address: string = doc.address
+			if not command then
+				open_pane(s, address, dir)
+				return
+			end
+			-- Opened either way: a shell that didn't get the command is still
+			-- the new tab, and the command can be typed by hand.
+			s.busy = true
+			run({ hc, "send", address, command }, nil, function(sok, _out, serr)
+				s.busy = false
+				if not sok then
+					log("hc send failed", address, command, serr)
+				end
+				open_pane(s, address, dir)
+			end)
 		end)
 	end)
+end
+
+-- A folder for a new space, or a space to add a tab to, has been chosen: on
+-- to the last step, which picks a plain terminal or an Agent CLI. A host
+-- known to have no Agent CLI skips it and starts the shell at once.
+local function choose_launch(s: State, dir: string, space: string?, name: string?)
+	if s.clis and #s.clis == 0 then
+		start_shell(s, dir, space, nil)
+		return
+	end
+	s.launch = { dir = dir, space = space, name = name, from = s.mode }
+	set_mode(s, "launch")
 end
 
 ---------------------------------------------------------------------------
@@ -1087,8 +1210,49 @@ local function tab_rows(s: State): { Row }
 	return out
 end
 
+-- The last step: the plain terminal, then the Agent CLIs found, then while
+-- detection runs or after it failed, a disabled row saying so.
+local function launch_rows(s: State): { Row }
+	local out: { Row } = {}
+	local shell = t("launch.terminal")
+	if matches(s.query, shell) then
+		table.insert(out, {
+			id = "@shell",
+			item = { id = "@shell", label = shell, detail = t("launch.terminal_detail"), icon = "terminal", hits = hits(shell, s.query) },
+		})
+	end
+	for _, f in s.clis or {} do
+		if matches(s.query, f.cli.name, f.command) then
+			local id = "cli:" .. f.command
+			local item: { [string]: any } = {
+				id = id,
+				label = f.cli.name,
+				detail = f.command .. "  ·  " .. short_path(f.path),
+				hits = hits(f.cli.name, s.query),
+			}
+			-- As a pane's row: the logo when Tern has one, else the sparkle.
+			if f.cli.icon then
+				item.mark = { text = f.command, icon = f.cli.icon }
+			else
+				item.icon = "sparkle"
+			end
+			table.insert(out, { id = id, item = item })
+		end
+	end
+	if s.query == "" and (s.clis_failed or s.clis == nil) then
+		local key = if s.clis_failed then "launch.failed" else "launch.detecting"
+		table.insert(out, {
+			id = "@status",
+			item = { id = "@status", label = t(key), icon = "sparkle", disabled = t(key .. "_reason") },
+		})
+	end
+	return out
+end
+
 local function rows_of(s: State): { Row }
-	if s.mode == "pick" then
+	if s.mode == "launch" then
+		return launch_rows(s)
+	elseif s.mode == "pick" then
 		return pane_rows(s)
 	elseif s.mode == "space" then
 		return space_rows(s)
@@ -1113,6 +1277,8 @@ end
 local function back(s: State)
 	if s.mode == "space" and s.drives then
 		load_dir(s, s.dir) -- the drive list steps back to the folder it came from
+	elseif s.mode == "launch" and s.launch then
+		set_mode(s, s.launch.from) -- the folder, or the space list, as it was
 	elseif s.mode ~= "home" and s.entry == "home" then
 		set_mode(s, "home")
 	else
@@ -1143,9 +1309,19 @@ local function activate(s: State, id: string?)
 		if p then
 			open_pane(s, p.address, p.cwd)
 		end
+	elseif s.mode == "launch" then
+		local l = s.launch
+		if not l then
+			return
+		end
+		if id == "@shell" then
+			start_shell(s, l.dir, l.space, nil)
+		elseif string.sub(id, 1, 4) == "cli:" then
+			start_shell(s, l.dir, l.space, string.sub(id, 5))
+		end
 	elseif s.mode == "space" then
 		if id == "@use" then
-			start_shell(s, s.dir, nil)
+			choose_launch(s, s.dir, nil, nil)
 		elseif id == "@up" then
 			local up = parent(s.dir)
 			if up then
@@ -1166,7 +1342,7 @@ local function activate(s: State, id: string?)
 	elseif s.mode == "tab" then
 		for _, sp in spaces_of(s.panes) do
 			if sp.id == id then
-				start_shell(s, if sp.cwd ~= "" then sp.cwd else s.dir, sp.id)
+				choose_launch(s, if sp.cwd ~= "" then sp.cwd else s.dir, sp.id, sp.name)
 			end
 		end
 	end
@@ -1188,6 +1364,7 @@ local SHEET: { [string]: { icon: string, title: string?, primary: string } } = {
 	pick = { icon = "terminal", primary = "action.open" },
 	space = { icon = "folder", title = "sheet.space_title", primary = "action.choose" },
 	tab = { icon = "folder", primary = "action.add_tab" },
+	launch = { icon = "sparkle", primary = "action.open" },
 }
 
 local function count_panes(s: State, agents: boolean?): number
@@ -1206,15 +1383,19 @@ end
 local SMALL_ROWS = 28
 
 -- Whether activating `sel` ends with a pane: a pane (not a space group), a
--- space to add a tab to, or the folder's Use row.
+-- row of the last step, or, on a host known to have no Agent CLI (the last
+-- step skipped), a space to add a tab to or the folder's Use row.
 local function opens_pane(s: State, sel: Row?): boolean
 	if not sel then
 		return false
 	end
 	if s.mode == "pick" then
 		return sel.item.open == nil
+	elseif s.mode == "launch" then
+		return sel.id == "@shell" or string.sub(sel.id, 1, 4) == "cli:"
 	end
-	return s.mode == "tab" or (s.mode == "space" and sel.id == "@use")
+	local skips = s.clis ~= nil and #s.clis == 0
+	return skips and (s.mode == "tab" or (s.mode == "space" and sel.id == "@use"))
 end
 
 local function sheet(s: State): Node
@@ -1261,8 +1442,8 @@ local function sheet(s: State): Node
 		selected = if sel then sel.id else nil,
 		current = current,
 		actions = {
-			{ id = "close", label = t(if s.mode ~= "home" and s.entry == "home" then "action.back" else "action.close"), keys = { "esc" } },
-			{ id = "activate", label = primary, keys = { "enter" }, primary = true, disabled = (sel == nil) or nil },
+			{ id = "close", label = t(if s.mode == "launch" or (s.mode ~= "home" and s.entry == "home") then "action.back" else "action.close"), keys = { "esc" } },
+			{ id = "activate", label = primary, keys = { "enter" }, primary = true, disabled = (sel == nil or sel.item.disabled ~= nil) or nil },
 		},
 	}
 	if s.err then
@@ -1271,6 +1452,11 @@ local function sheet(s: State): Node
 	if spec.title then
 		props.title = t(spec.title)
 		props.subtitle = if s.drives then t("space.drives") else short_path(s.dir)
+	end
+	if s.mode == "launch" and s.launch then
+		local l = s.launch
+		props.title = t("sheet.launch_title_" .. (if l.from == "tab" then "tab" else "space"))
+		props.subtitle = if l.name then l.name .. "  ·  " .. short_path(l.dir) else short_path(l.dir)
 	end
 	if s.mode == "space" then
 		props.actions = {
@@ -1326,13 +1512,14 @@ tern.block.define("herdr", {
 			side = "right",
 			attached = {},
 			collapsed = {},
+			clis_failed = false,
 			busy = false,
 			cx = cx,
 		}
 		local mode = "home"
 		for _, a in args do
 			local k, v = string.match(a, "^(%w+)=(.*)$")
-			if k == "mode" and v and SHEET[v] then
+			if k == "mode" and v and SHEET[v] and v ~= "launch" then
 				mode = v
 			elseif k == "target" and v and string.match(v, "^%d+$") then
 				s.target = v
@@ -1347,6 +1534,10 @@ tern.block.define("herdr", {
 		end
 		s.entry = mode
 		enter_mode(s, mode)
+		-- Early, so the last step of New space / New tab is ready by then.
+		if mode ~= "pick" then
+			detect_clis(s)
+		end
 		return s
 	end,
 
@@ -1400,7 +1591,7 @@ tern.block.define("herdr", {
 			s.side = if key.shift then "down" else "right"
 			if s.mode == "space" and (key.meta or key.ctrl) then
 				if not s.drives then
-					start_shell(s, s.dir, nil)
+					choose_launch(s, s.dir, nil, nil)
 				end
 			else
 				activate(s, selected_id(s))
@@ -1433,8 +1624,7 @@ tern.block.define("herdr", {
 				activate(s, selected_id(s))
 			elseif act == "create" and s.mode == "space" and not s.drives then
 				s.side = "right"
-
-				start_shell(s, s.dir, nil)
+				choose_launch(s, s.dir, nil, nil)
 			elseif act == "tab" and type(ev.value) == "string" then
 				s.view = ev.value
 				s.sel = 1
