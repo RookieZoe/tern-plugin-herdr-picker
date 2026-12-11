@@ -6,7 +6,7 @@
 --   local split_command = require("./split_command")(tern)
 --
 -- host.luau hands `argv` to `tern split … --`; window.luau's link route hands
--- `line` to `cx.layout:split`, run by the pane's shell. Quoting, the idle mark
+-- `line` to `cx.layout:split`, run by the Split's shell. Quoting, the idle mark
 -- (OSC 7501), the `hp-<hex>` name and the sh/PowerShell split live here only.
 
 export type Request =
@@ -85,14 +85,14 @@ return function(tern: Tern)
 		return #s <= 32 and string.match(s, "^hp%-%x%x%x%x%x%x%x%x+$") ~= nil
 	end
 
-	-- `printf` marks the pane idle (OSC 7501) so closing the Split doesn't ask
-	-- whether to end a running program; then `hc attach` takes the pane over.
+	-- `printf` marks the Split idle (OSC 7501) so closing it doesn't ask
+	-- whether to end a running program; then `hc attach` takes it over.
 	-- Args: $0 hc, $1 address.
 	local SH_ATTACH = [[printf '\033]7501;state=idle\007'; exec "$0" attach "$1"]]
 
 	-- New space / New tab, started by the Split itself: start the Terminal
 	-- under the name the block chose, type the Agent CLI's command into it
-	-- when there is one, mark the pane idle, attach. On `hc run` failure it
+	-- when there is one, mark the Split idle, attach. On `hc run` failure it
 	-- waits for Enter, so the error stays readable.
 	-- Args: $0 hc, $1 name, $2 cwd, $3 space id, $4 tab id, $5 command or "".
 	local SH_START = [[n="$1"
@@ -118,7 +118,7 @@ exec "$0" attach "$n"]]
 	local PS_IDLE = "[Console]::Write([char]27+']7501;state=idle'+[char]7); "
 
 	-- The same as one PowerShell command line. There's no `exec`: PowerShell
-	-- stays the pane's process, and Tern honours its idle mark all the same.
+	-- stays the Split's process, and Tern honours its idle mark all the same.
 	-- `&` calls a quoted path. Names, ids and addresses are plain words.
 	local function ps_script(req: Request, hc: string): string
 		local h = "& " .. ps_quote(hc)
@@ -150,7 +150,7 @@ exec "$0" attach "$n"]]
 	end
 
 	-- The same command as one line, for the link route: Tern runs it with the
-	-- pane's shell, sh-like on a POSIX host, PowerShell on Windows.
+	-- Split's shell, sh-like on a POSIX host, PowerShell on Windows.
 	function M.line(req: Request, hc: string, shell: Shell): string
 		if shell == "powershell" then
 			return ps_script(req, hc)
@@ -192,7 +192,7 @@ exec "$0" attach "$n"]]
 			-- Else a PowerShell command, `& '<hc>' attach <addr>` (its quotes
 			-- doubled inside -Command '…'), or a typed `…hc attach <addr>`.
 			local addr = after and string.match(after, "%S%s+'?([%w_%-]+)'?%s*$")
-				or string.match(line, "&%s+'+[^']+'+%s+attach%s+([%w_%-]+)")
+				or string.match(line, "&%s+'.-'%s+attach%s+([%w_%-]+)")
 				or string.match(line, "hc%S*%s+attach%s+['\"]?([%w_%-]+)")
 			if addr then
 				return addr

@@ -137,12 +137,13 @@ t.test("an sh start reads back as the Terminal it names, from each shape", funct
 		local argv = mac.argv(req, HC, "sh")
 		t.eq(mac.attached(zsh_wrapped(sh_join(argv))), NAME, "argv as one quoted line")
 		t.eq(mac.attached(separate(argv)), NAME, "separate args")
+		t.eq(mac.attached({ command = table.concat(argv, " ") }), NAME, "joined unquoted")
 		t.eq(mac.attached(zsh_wrapped(mac.line(req, HC, "sh"))), NAME, "link route line")
 	end
 end)
 
 local win = split_command(stub({ os = "windows" }))
-local EXES = { "C:\\Users\\me\\AppData\\Local/Programs/herdr-core/hc.exe", "C:\\Program Files\\it's\\hc.exe", "D:\\tools\\herdr-core.exe" }
+local EXES = { "C:\\Users\\me\\AppData\\Local/Programs/herdr-core/hc.exe", "C:\\Program Files\\it's\\hc.exe", "D:\\tools\\herdr-core.exe", "D:\\it's\\herdr-core.exe" }
 
 t.test("a PowerShell attach reads back from tern split's argv and from the link route's line", function()
 	for _, hc in EXES do
