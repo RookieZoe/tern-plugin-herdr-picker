@@ -1,8 +1,7 @@
 #!/bin/sh
 # Turn on once per clone: git config core.hooksPath .githooks
 # Runs tests/check.sh, and makes a README.md change come with its
-# README.zh-CN.md (AGENTS.md). When the Chinese text truly needs no change,
-# commit with --no-verify.
+# README.zh-CN.md (AGENTS.md).
 
 cd "$(git rev-parse --show-toplevel)" || exit 2
 
