@@ -115,7 +115,7 @@ t.test("blocks already attached, a Split's hp- name mapped back to its address",
 	t.eq(l.attached.t53, 5312874545153, "a live Split, not the closed one before it")
 	t.eq(l.attached.t51, 5265629904941)
 	t.eq(l.attached.t63, 5312874545999, "started by the Split, by name")
-	t.eq(l.attached.t2c, nil)
+	t.eq(l.attached.t2q, nil, "no block on it")
 	t.eq(by_address(l).t63.name, "hp-0123456789abcdef")
 end)
 

@@ -4,7 +4,9 @@
 #   tests/run.sh              every tests/*.test.luau, then tests/*.test.sh
 #   tests/run.sh FILE...      only these .test.luau files
 #
-# Exits non-zero when any file fails.
+# Exits non-zero when any file fails. A one-off probe of a plugin module goes
+# in tests/scratch/ (gitignored, so the checks skip it): luau's `require`
+# takes only paths relative to the file, `require("../../plugin/x")`.
 
 cd "$(dirname "$0")/.." || exit 2
 

@@ -2,6 +2,8 @@
 # Every check the pre-commit hook and CI run:
 #   1. each .luau file in plugin/ and tests/ starts with --!strict
 #   2. plugin/, the package Tern installs, holds only package files
+#   2b. tests/fixtures/ (recorded output, the repo is public) names no home
+#      folder but `me`, nor this machine's user or host name
 #   3. luau-analyze type-checks the tests
 #   4. tests/typecheck-plugin.sh: luau-lsp type-checks plugin/ against Tern's API
 #      (luau-analyze can't load types/tern.d.luau), failing on new errors only
@@ -66,6 +68,27 @@ package() {
 	return $rc
 }
 
+fixtures() {
+	rc=0
+	# shellcheck disable=SC2046 # one path per word
+	set -- $(files 'tests/fixtures/*')
+	[ "$#" -gt 0 ] || return 0
+	# Home folders: /Users/x, /home/x, C:\Users\x (any number of backslashes).
+	# One match per line (-o): a fixture's JSON sits on one long line.
+	if grep -noE '(/Users/|/home/|Users\\+)[^/\\"'"'"' ]+' "$@" | grep -vE '(/Users/|/home/|Users\\+)me$'; then
+		echo "FAIL  a home folder other than \`me\` above: scrub it to /Users/me"
+		rc=1
+	fi
+	for word in "$(id -un 2>/dev/null)" "$(hostname -s 2>/dev/null)"; do
+		[ "${#word}" -ge 3 ] || continue
+		if grep -nowF -- "$word" "$@"; then
+			echo "FAIL  this machine's name \`$word\` above: scrub it"
+			rc=1
+		fi
+	done
+	return $rc
+}
+
 analyze() {
 	# shellcheck disable=SC2046 # one path per word
 	luau-analyze $(files 'tests/*.luau')
@@ -73,6 +96,7 @@ analyze() {
 
 step "--!strict" strict
 step "package contents" package
+step "fixtures scrubbed" fixtures
 step "luau-analyze" analyze
 step "luau-lsp (plugin/)" sh tests/typecheck-plugin.sh
 step "tests" sh tests/run.sh

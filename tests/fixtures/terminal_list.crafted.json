@@ -1,0 +1,265 @@
+{
+ "_about": "Records the recorder (scripts/record-fixture-terminal-list.py) adds to what it records, in the shapes hc and tern print, for cases a live machine may lack: t60-t62, a Space the Herdr app hasn't named (no `where`), its Terminals in two tabs; t63, started by a Split (`hp-` name; its block's command is split_command.line's), running codex with no status; a closed Split on t53 and a block running no hc.",
+ "ls": [
+  {
+   "address": "t60",
+   "agent": "zsh",
+   "cwd": "/Users/me/src/game",
+   "state": "live",
+   "turn": 0
+  },
+  {
+   "address": "t61",
+   "agent": "zsh",
+   "cwd": "/Users/me/src/game/assets",
+   "state": "live",
+   "turn": 0
+  },
+  {
+   "address": "t62",
+   "agent": "zsh",
+   "cwd": "/Users/me/src/game",
+   "state": "live",
+   "turn": 0
+  },
+  {
+   "address": "t63",
+   "agent": "zsh",
+   "cwd": "/Users/me/src/api",
+   "state": "live",
+   "turn": 0,
+   "name": "hp-0123456789abcdef"
+  }
+ ],
+ "list": [
+  {
+   "address": "t60",
+   "argv": [
+    "/bin/zsh",
+    "-l"
+   ],
+   "cols": 109,
+   "created_ms": 1794583111683,
+   "cwd": "/Users/me/src/game",
+   "die_with_parent": false,
+   "exit_code": null,
+   "finished_ms": null,
+   "foreground": {
+    "argv": [
+     "/bin/zsh",
+     "-l"
+    ],
+    "cwd": "/Users/me/src/game",
+    "name": "zsh",
+    "pid": 1918
+   },
+   "identity": "ghostty",
+   "keep": true,
+   "labels": {
+    "herdr.space": "sp44444444444444444444444444444444",
+    "herdr.tab": "tbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "name": null,
+   "notify": true,
+   "parent": null,
+   "pid": 1918,
+   "reason": null,
+   "reported": true,
+   "rm": false,
+   "rows": 74,
+   "screen": "exact",
+   "signal": null,
+   "state": "live",
+   "status": null,
+   "status_ms": 1796709071493,
+   "template": null,
+   "title": "",
+   "turn": 25
+  },
+  {
+   "address": "t61",
+   "argv": [
+    "/bin/zsh",
+    "-l"
+   ],
+   "cols": 109,
+   "created_ms": 1794583111683,
+   "cwd": "/Users/me/src/game/assets",
+   "die_with_parent": false,
+   "exit_code": null,
+   "finished_ms": null,
+   "foreground": {
+    "argv": [
+     "nvim",
+     "map.txt"
+    ],
+    "cwd": "/Users/me/src/game/assets",
+    "name": "nvim",
+    "pid": 1918
+   },
+   "identity": "ghostty",
+   "keep": true,
+   "labels": {
+    "herdr.space": "sp44444444444444444444444444444444",
+    "herdr.tab": "tbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "name": null,
+   "notify": true,
+   "parent": null,
+   "pid": 1918,
+   "reason": null,
+   "reported": true,
+   "rm": false,
+   "rows": 74,
+   "screen": "exact",
+   "signal": null,
+   "state": "live",
+   "status": null,
+   "status_ms": 1796709071493,
+   "template": null,
+   "title": "",
+   "turn": 25
+  },
+  {
+   "address": "t62",
+   "argv": [
+    "/bin/zsh",
+    "-l"
+   ],
+   "cols": 109,
+   "created_ms": 1794583111683,
+   "cwd": "/Users/me/src/game",
+   "die_with_parent": false,
+   "exit_code": null,
+   "finished_ms": null,
+   "foreground": {
+    "argv": [
+     "/bin/zsh",
+     "-l"
+    ],
+    "cwd": "/Users/me/src/game",
+    "name": "zsh",
+    "pid": 1918
+   },
+   "identity": "ghostty",
+   "keep": true,
+   "labels": {
+    "herdr.space": "sp44444444444444444444444444444444",
+    "herdr.tab": "tbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "name": null,
+   "notify": true,
+   "parent": null,
+   "pid": 1918,
+   "reason": null,
+   "reported": true,
+   "rm": false,
+   "rows": 74,
+   "screen": "exact",
+   "signal": null,
+   "state": "live",
+   "status": null,
+   "status_ms": 1796709071493,
+   "template": null,
+   "title": "",
+   "turn": 25
+  },
+  {
+   "address": "t63",
+   "argv": [
+    "/bin/zsh",
+    "-l"
+   ],
+   "cols": 109,
+   "created_ms": 1794583111683,
+   "cwd": "/Users/me/src/api",
+   "die_with_parent": false,
+   "exit_code": null,
+   "finished_ms": null,
+   "foreground": {
+    "argv": [
+     "/opt/homebrew/bin/codex"
+    ],
+    "cwd": "/Users/me/src/api",
+    "name": "codex",
+    "pid": 1918
+   },
+   "identity": "ghostty",
+   "keep": true,
+   "labels": {
+    "herdr.space": "sp55555555555555555555555555555555",
+    "herdr.tab": "tb66666666666666666666666666666666"
+   },
+   "name": "hp-0123456789abcdef",
+   "notify": true,
+   "parent": null,
+   "pid": 1918,
+   "reason": null,
+   "reported": true,
+   "rm": false,
+   "rows": 74,
+   "screen": "exact",
+   "signal": null,
+   "state": "live",
+   "status": null,
+   "status_ms": 1796709071493,
+   "template": null,
+   "title": "",
+   "turn": 25
+  }
+ ],
+ "blocks": [
+  {
+   "id": 932007903237,
+   "title": "",
+   "cwd": "/Users/me/src/docs",
+   "program": "",
+   "args": [
+    "-c",
+    "/bin/sh -c 'printf '\\''\\033]7501;state=idle\\007'\\''; exec \"$0\" attach \"$1\"' /Users/me/.local/bin/hc t53"
+   ],
+   "command": "/bin/sh -c 'printf '\\''\\033]7501;state=idle\\007'\\''; exec \"$0\" attach \"$1\"' /Users/me/.local/bin/hc t53",
+   "git": "/Users/me/src/docs",
+   "cols": 0,
+   "rows": 0,
+   "exited": null,
+   "keep_open": false,
+   "focused": false,
+   "live": false
+  },
+  {
+   "id": 5265629904930,
+   "title": "",
+   "cwd": "/Users/me/src/scratch",
+   "program": "/bin/zsh",
+   "args": [
+    "-l"
+   ],
+   "command": null,
+   "cols": 300,
+   "rows": 74,
+   "exited": null,
+   "keep_open": false,
+   "focused": true,
+   "live": true
+  },
+  {
+   "id": 5312874545999,
+   "title": "codex",
+   "cwd": "/Users/me/src/api",
+   "program": "/bin/zsh",
+   "args": [
+    "-l",
+    "-c",
+    "/bin/sh -c 'n=\"$1\"\n\"$0\" run --bg --keep --no-parent --name \"$n\" --cwd \"$2\" --label \"herdr.space=$3\" --label \"herdr.tab=$4\" >/dev/null || {\n\tprintf '\\''\\nhc run failed; press Enter to close. '\\''; read _; exit 1; }\n[ -z \"$5\" ] || \"$0\" send \"$n\" \"$5\" >/dev/null\nprintf '\\''\\033]7501;state=idle\\007'\\''\nexec \"$0\" attach \"$n\"' /Users/me/.local/bin/hc hp-0123456789abcdef /Users/me/src/api sp55555555555555555555555555555555 tb66666666666666666666666666666666 codex"
+   ],
+   "command": "/bin/sh -c 'n=\"$1\"\n\"$0\" run --bg --keep --no-parent --name \"$n\" --cwd \"$2\" --label \"herdr.space=$3\" --label \"herdr.tab=$4\" >/dev/null || {\n\tprintf '\\''\\nhc run failed; press Enter to close. '\\''; read _; exit 1; }\n[ -z \"$5\" ] || \"$0\" send \"$n\" \"$5\" >/dev/null\nprintf '\\''\\033]7501;state=idle\\007'\\''\nexec \"$0\" attach \"$n\"' /Users/me/.local/bin/hc hp-0123456789abcdef /Users/me/src/api sp55555555555555555555555555555555 tb66666666666666666666666666666666 codex",
+   "cols": 107,
+   "rows": 74,
+   "exited": null,
+   "keep_open": false,
+   "focused": true,
+   "live": true
+  }
+ ]
+}
