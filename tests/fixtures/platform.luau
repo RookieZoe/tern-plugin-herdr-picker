@@ -1,3 +1,4 @@
+--!strict
 -- A module in the shape every shared module in plugin/ takes: a factory
 -- given `tern`, returning the module. host.luau writes
 -- `require("./x")(tern)`, a test `require("../plugin/x")(stub(...))`.

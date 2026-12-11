@@ -15,20 +15,17 @@ fi
 
 failed=0
 
-run_luau() {
-	echo "== $1"
-	luau "$1" || failed=$((failed + 1))
+# run RUNNER FILE: runs FILE with RUNNER, counting a non-zero exit.
+run() {
+	echo "== $2"
+	"$1" "$2" || failed=$((failed + 1))
 }
 
 if [ "$#" -gt 0 ]; then
-	for f in "$@"; do run_luau "$f"; done
+	for f in "$@"; do run luau "$f"; done
 else
-	for f in tests/*.test.luau; do run_luau "$f"; done
-	for f in tests/*.test.sh; do
-		[ -e "$f" ] || continue
-		echo "== $f"
-		sh "$f" || failed=$((failed + 1))
-	done
+	for f in tests/*.test.luau; do [ -e "$f" ] && run luau "$f"; done
+	for f in tests/*.test.sh; do [ -e "$f" ] && run sh "$f"; done
 fi
 
 if [ "$failed" -gt 0 ]; then

@@ -38,6 +38,9 @@ tests/run.sh tests/tern_stub.test.luau
 其中 `stub` 是 `tests/lib/tern_stub.luau` 提供的替身（`runtime.os`、`getenv`、`json`）。
 原因见 [docs/adr/0002-shared-modules-take-tern.md](docs/adr/0002-shared-modules-take-tern.md)（英文）。
 
+`luau-analyze tests/lib/*.luau tests/fixtures/*.luau tests/*.test.luau` 可以对测试做类型检查。
+它查不了 `host.luau` 和 `window.luau`：luau 0.749 还没有加载 `tern.d.luau` 的选项，这两个文件请用 luau-lsp 检查。
+
 ## 许可证
 
 [MIT](LICENSE)

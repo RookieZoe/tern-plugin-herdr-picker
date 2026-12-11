@@ -40,6 +40,10 @@ A shared module in `plugin/` is a factory that takes `tern` and returns the modu
 `tests/lib/tern_stub.luau` (`runtime.os`, `getenv`, `json`). Why:
 [docs/adr/0002-shared-modules-take-tern.md](docs/adr/0002-shared-modules-take-tern.md).
 
+`luau-analyze tests/lib/*.luau tests/fixtures/*.luau tests/*.test.luau` type-checks the tests.
+It can't check `host.luau` or `window.luau`: as of luau 0.749 it has no option to load
+`tern.d.luau`, so use luau-lsp for those.
+
 ## License
 
 [MIT](LICENSE)

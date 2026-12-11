@@ -1,3 +1,4 @@
+--!strict
 -- The setup itself: a shared module written as a factory, `module(tern)`,
 -- loads with the luau CLI's own require and sees the tern stub it's built with.
 local t = require("./lib/test")

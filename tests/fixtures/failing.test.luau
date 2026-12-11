@@ -1,3 +1,4 @@
+--!strict
 -- Fails on purpose, for runner.test.sh; tests/run.sh's default run skips
 -- tests/fixtures/.
 local t = require("../lib/test")

@@ -1,3 +1,4 @@
+--!strict
 -- JSON for the tern stub, behaving as tern.d.luau describes `tern.json`:
 -- decoded arrays come back array-tagged, null object members are dropped,
 -- null array items are `null`; encode writes tables with keys 1..n (or tagged
@@ -36,6 +37,14 @@ function J.decode(text: string): any
 
 	local value: () -> any
 
+	local function hex4(at: number): number
+		local digits = string.sub(text, at, at + 3)
+		if not string.find(digits, "^%x%x%x%x$") then
+			fail("bad \\u escape")
+		end
+		return tonumber(digits, 16) :: number
+	end
+
 	local function str(): string
 		pos += 1 -- opening quote
 		local out = {}
@@ -49,34 +58,69 @@ function J.decode(text: string): any
 			elseif c == "\\" then
 				local e = string.sub(text, pos + 1, pos + 1)
 				if e == "u" then
-					local code = tonumber(string.sub(text, pos + 2, pos + 5), 16) or fail("bad \\u escape")
+					local code = hex4(pos + 2)
 					pos += 6
-					if code >= 0xD800 and code <= 0xDBFF and string.sub(text, pos, pos + 1) == "\\u" then
-						local low = tonumber(string.sub(text, pos + 2, pos + 5), 16) or fail("bad \\u escape")
+					if code >= 0xD800 and code <= 0xDBFF then
+						local low = if string.sub(text, pos, pos + 1) == "\\u" then hex4(pos + 2) else -1
+						if low < 0xDC00 or low > 0xDFFF then
+							fail("lone high surrogate")
+						end
 						code = 0x10000 + (code - 0xD800) * 0x400 + (low - 0xDC00)
 						pos += 6
+					elseif code >= 0xDC00 and code <= 0xDFFF then
+						fail("lone low surrogate")
 					end
 					table.insert(out, utf8.char(code))
 				else
-					table.insert(out, ESCAPES[e] or fail("bad escape"))
+					local ch = ESCAPES[e]
+					if ch == nil then
+						fail("bad escape")
+					end
+					table.insert(out, ch)
 					pos += 2
 				end
+			elseif string.byte(c) < 0x20 then
+				fail("control character in string")
 			else
-				local stop = string.find(text, '["\\]', pos) or #text + 1
+				local stop = string.find(text, '[%c"\\]', pos) or #text + 1
 				table.insert(out, string.sub(text, pos, stop - 1))
 				pos = stop
 			end
 		end
 	end
 
+	-- JSON's grammar: -?(0|[1-9]digits)(.digits)?([eE][-+]?digits)?
 	local function num(): number
-		local s, e = string.find(text, "^-?%d+%.?%d*[eE]?[-+]?%d*", pos)
-		if not s then
+		local start = pos
+		local function digits(what: string)
+			local _, e = string.find(text, "^%d+", pos)
+			if e == nil then
+				fail(what)
+			end
+			pos = (e :: number) + 1
+		end
+		if string.sub(text, pos, pos) == "-" then
+			pos += 1
+		end
+		if string.sub(text, pos, pos) == "0" then
+			pos += 1
+		elseif string.find(text, "^[1-9]", pos) then
+			digits("bad number")
+		else
 			fail("unexpected character")
 		end
-		local n = tonumber(string.sub(text, s :: number, e)) or fail("bad number")
-		pos = (e :: number) + 1
-		return n
+		if string.sub(text, pos, pos) == "." then
+			pos += 1
+			digits("digits expected after .")
+		end
+		if string.find(text, "^[eE]", pos) then
+			pos += 1
+			if string.find(text, "^[-+]", pos) then
+				pos += 1
+			end
+			digits("digits expected in exponent")
+		end
+		return tonumber(string.sub(text, start, pos - 1)) :: number
 	end
 
 	local function literal(word: string, v: any): any
@@ -205,9 +249,16 @@ function J.encode(value: any, pretty: boolean?): string
 		if value ~= value or value == math.huge or value == -math.huge then
 			error("json.encode: " .. tostring(value) .. " has no JSON form", 2)
 		end
-		return if value == math.floor(value) and math.abs(value) < 2 ^ 53
-			then string.format("%d", value)
-			else string.format("%.17g", value)
+		if value == math.floor(value) and math.abs(value) < 2 ^ 53 then
+			return string.format("%d", value)
+		end
+		for precision = 15, 16 do -- the shortest that reads back the same
+			local s = string.format("%." .. precision .. "g", value)
+			if tonumber(s) == value then
+				return s
+			end
+		end
+		return string.format("%.17g", value)
 	elseif kind ~= "table" then
 		error("json.encode: can't encode a " .. kind, 2)
 	end
@@ -218,15 +269,15 @@ function J.encode(value: any, pretty: boolean?): string
 		end
 		return "[" .. table.concat(parts, ",") .. "]"
 	end
-	local members = {}
+	local members: { { name: string, value: any } } = {}
 	for k, v in value do
-		table.insert(members, { tostring(k), v })
+		table.insert(members, { name = tostring(k), value = v })
 	end
-	table.sort(members, function(a, b)
-		return a[1] < b[1]
+	table.sort(members, function(a: { name: string, value: any }, b: { name: string, value: any }): boolean
+		return a.name < b.name
 	end)
 	for _, m in members do
-		table.insert(parts, quote(m[1]) .. ":" .. J.encode(m[2]))
+		table.insert(parts, quote(m.name) .. ":" .. J.encode(m.value))
 	end
 	return "{" .. table.concat(parts, ",") .. "}"
 end

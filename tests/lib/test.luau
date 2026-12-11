@@ -1,3 +1,4 @@
+--!strict
 -- A small test library for the luau CLI. Each test file is its own luau
 -- process: it calls `test` for each case and `done` at the end, which raises
 -- when a case failed, so `luau` exits non-zero.

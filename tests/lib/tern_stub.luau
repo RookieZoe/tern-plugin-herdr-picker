@@ -1,3 +1,4 @@
+--!strict
 -- A stand-in for Tern's `tern` global, covering what pure shared modules
 -- touch: `runtime.os`, `getenv` and `json`. Each call makes a fresh one:
 --
