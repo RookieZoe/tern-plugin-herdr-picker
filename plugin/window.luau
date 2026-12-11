@@ -85,7 +85,7 @@ tern.on("locale", function(_ev: LocaleEvent, _cx: WindowCx)
 	command(false)
 end)
 
--- Link route fallback ------------------------------------------------------
+-- Link route: opens the Split a glimpse block ends with ---------------------
 
 -- The command a Split runs (shared with the host half).
 local split_command = require("./split_command")(tern)

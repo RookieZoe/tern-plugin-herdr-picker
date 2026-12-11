@@ -19,9 +19,10 @@
 -- itself and closes, so the new pane takes its place; `target=<pane>` splits
 -- that pane instead.
 --
--- Splits open through the `tern` CLI (`tern split … -- hc attach <addr>`);
--- when that CLI can't be found or fails, through the window half's
--- `tern-herdr-picker:` link route.
+-- Either way the Split's own command (split_command) attaches to the
+-- Terminal, or starts it and attaches: in a glimpse through the window half's
+-- `tern-herdr-picker:` link route, else through the `tern` CLI
+-- (`tern split <target> -- …`).
 
 local TIMEOUT_MS = 8000
 local WINDOWS = tern.runtime.os == "windows"
@@ -168,14 +169,14 @@ type State = {
 	-- the link so only that window opens the pane (window.luau `sent`).
 	win: string?,
 	-- Random hex for the next new space / tab's ids and name, fetched when
-	-- the block opens, so the pane can be started from the key handler.
+	-- the block opens, so the link can go out from the key handler.
 	ids: string?,
 	attached: { [string]: number }, -- address → the Tern block running `hc attach` on it
 	collapsed: { [string]: boolean }, -- pick: space groups folded shut
 	clis: { Found }?, -- the Agent CLIs installed here; nil until detected
 	clis_failed: boolean, -- detection failed: only the plain terminal is offered
 	launch: Launch?, -- launch: what the chosen row starts
-	busy: boolean,
+	busy: boolean, -- a `tern split` is running; keys and clicks wait
 	cx: BlockCx,
 }
 
@@ -598,50 +599,60 @@ end
 
 ---------------------------------------------------------------------------
 -- Opening a terminal in a split
+--
+-- One way: the Split's own command (split_command) attaches to a Terminal, or
+-- starts one and attaches. The host only chooses who splits. In a glimpse the
+-- window does, from a link sent while the key or click is being handled:
+-- sent later, from a process callback, it would reach every window attached
+-- to this host, and each would open a pane (docs/tern-plugin-findings.md), so
+-- nothing async sits between Enter and `cx:open`. In a block of its own,
+-- `tern split` splits the block, so the Split takes its place.
 
--- The link that hands `request` to the window half's route. No pane id of
--- this host's goes in it: a window attached to this host numbers panes
--- differently, so only the window's own `beside` does, and otherwise the
--- route finds the block by its kind. This host's `hc` path goes along: the
--- route's command runs here, and a path the window works out on its own
--- machine may not exist here.
-local function link_url(s: State, request: SplitCommand.Request, cwd: string?): string
-	return link.encode({
-		request = request,
-		cwd = cwd,
-		hc = split_command.hc_bin(),
-		beside = if s.beside then tonumber(s.beside) else nil,
-		side = if s.side == "down" then "down" else "right",
-		win = s.win,
-	})
+-- Focuses block `block` through the `tern` CLI.
+local function focus(tern_exe: string, block: string)
+	run({ tern_exe, "focus", block }, nil, function(ok, _out, err)
+		if not ok then
+			log("focus failed", err)
+		end
+	end, block)
 end
 
--- Fallback: the window half's link route splits the pane and runs hc attach.
-local function open_by_link(s: State, address: string, cwd: string)
-	local url = link_url(s, { kind = "attach", address = address }, cwd)
-	log("open by link", url)
-	s.cx:open(url)
-	s.cx:exit(0)
-end
-
--- Opens `hc attach <address>` in a split of the target pane, then closes
--- this block, so the new pane takes its place, and focuses the new pane.
-local function split_attach(s: State, tern_exe: string, hc: string, address: string, cwd: string)
+-- Splits this block (`tern split <target>`) with `request`'s command, then
+-- closes it, so the new pane takes its place, and focuses the new pane. A
+-- failure leaves the block open with a toast.
+local function split_self(s: State, request: SplitCommand.Request, cwd: string)
+	local tern_exe = tern_bin()
+	local hc = split_command.hc_bin()
+	if not hc then
+		s.cx:toast("error", t("error.no_hc_toast"), t("error.no_hc_hint"))
+		return
+	end
+	if not tern_exe then
+		s.cx:toast("error", t("error.no_tern"))
+		return
+	end
 	local argv = { tern_exe, "split", s.target, "right", "--json" }
 	if cwd ~= "" then
 		table.insert(argv, "--cwd")
 		table.insert(argv, cwd)
 	end
 	table.insert(argv, "--")
-	for _, a in split_command.argv({ kind = "attach", address = address }, hc, split_command.shell(hc)) do
+	for _, a in split_command.argv(request, hc, split_command.shell(hc)) do
 		table.insert(argv, a)
 	end
-	log("open", address, "beside", s.target)
+	log("split", request.kind, s.target)
+	s.busy = true
 	run(argv, nil, function(ok, out, err)
+		s.busy = false
 		if not ok then
-			log("tern split failed, using the link route", err)
-			s.busy = false
-			open_by_link(s, address, cwd)
+			log("tern split failed", err)
+			s.cx:toast("error", t("error.split_failed"), err)
+			if request.kind == "start" then
+				random_hex(function(h)
+					s.ids = h
+				end)
+			end
+			s.cx:render()
 			return
 		end
 		local okj, doc = pcall(tern.json.decode, out)
@@ -649,152 +660,77 @@ local function split_attach(s: State, tern_exe: string, hc: string, address: str
 		-- Close this block first, so its closing doesn't move the focus.
 		s.cx:exit(0)
 		if block then
-			run({ tern_exe, "focus", block }, nil, function(fok, _o, ferr)
-				if not fok then
-					log("focus failed", ferr)
-				end
-			end, block)
+			focus(tern_exe :: string, block)
 		end
 	end, s.target)
 end
 
+-- Opens a Split running `request`'s command, as the block's last act. The
+-- link names no pane id of this host's: a window attached to this host
+-- numbers panes differently, so only the window's own `beside` goes in it.
+-- This host's `hc` path goes along, since the Split's command runs here.
+local function open_split(s: State, request: SplitCommand.Request, cwd: string)
+	if not s.beside then
+		split_self(s, request, cwd)
+		return
+	end
+	local url = link.encode({
+		request = request,
+		cwd = if request.kind == "attach" and cwd ~= "" then cwd else nil,
+		hc = split_command.hc_bin(),
+		beside = tonumber(s.beside),
+		side = if s.side == "down" then "down" else "right",
+		win = s.win,
+	})
+	log("open by link", url)
+	s.cx:open(url)
+	s.cx:exit(0)
+end
+
+-- Opens a Split attached to `address`, or, when a block already runs
+-- `hc attach` on it (by the list's own `tern ls`), focuses that block.
 local function open_pane(s: State, address: string, cwd: string)
-	if s.busy then
-		return
-	end
+	local existing = s.attached[address]
 	local tern_exe = tern_bin()
-	local hc = split_command.hc_bin()
-	if not tern_exe or not hc then
-		open_by_link(s, address, cwd)
+	if existing and tern_exe then
+		-- Close this block first, so its closing doesn't take the focus back;
+		-- the process outlives the block.
+		log("already open", address, "in", existing)
+		s.cx:exit(0)
+		focus(tern_exe, tostring(existing))
 		return
 	end
-	-- In a glimpse, from a window half that hands back its token: the link
-	-- goes out now, while the key or click is being handled, so it reaches
-	-- only the window that sent it. Later, from a process callback, it would
-	-- reach every window attached to this host, and each would open a pane
-	-- (docs/tern-plugin-findings.md). Whether it is open already is judged by
-	-- the list's own `tern ls`.
-	if s.beside and s.win then
-		local existing = s.attached[address]
-		if existing then
-			log("already open", address, "in", existing)
-			s.cx:exit(0)
-			run({ tern_exe, "focus", tostring(existing) }, nil, function(ok, _out, err)
-				if not ok then
-					log("focus failed", err)
-				end
-			end, tostring(existing))
-		else
-			open_by_link(s, address, cwd)
-		end
-		return
-	end
-	s.busy = true
-	-- Ask Tern afresh: the pane may have been attached or closed since the
-	-- list was drawn.
-	load_tern_ls(s, function(out)
-		local existing = terminal_list.attached(out, s.panes)[address]
-		if existing then
-			-- Close this block first, so its closing doesn't take the focus
-			-- back; the process outlives the block.
-			log("already open", address, "in", existing)
-			s.cx:exit(0)
-			run({ tern_exe, "focus", tostring(existing) }, nil, function(ok, _out, err)
-				if not ok then
-					log("focus failed", err)
-				end
-			end, tostring(existing))
-			return
-		end
-		if s.beside then
-			open_by_link(s, address, cwd)
-		else
-			split_attach(s, tern_exe :: string, hc :: string, address, cwd)
-		end
-	end)
+	open_split(s, { kind = "attach", address = address }, cwd)
 end
 
 -- Starts a shell in `dir` under `space` and a tab the Herdr app doesn't know
--- yet, then opens it. Without `space`, a fresh id makes a new space
--- (docs/adr/0001). Ids are "sp"/"tb" .. 32 hex digits, the shape of the
--- Herdr app's own. With `command` (an Agent CLI's), it is typed into the new
--- shell, so quitting the agent leaves the shell in that folder.
+-- yet, in a new Split whose command starts it (split_command's start
+-- request). Without `space`, a fresh id makes a new space (docs/adr/0001).
+-- Ids are "sp"/"tb" .. 32 hex digits, the shape of the Herdr app's own, from
+-- `s.ids`, fetched when the block opened; the Terminal's name comes from the
+-- tab id's digits, unique among live terminals as the id is. With `command`
+-- (an Agent CLI's), it is typed into the new shell, so quitting the agent
+-- leaves the shell in that folder. A failed `hc run` shows in the Split.
 local function start_shell(s: State, dir: string, space: string?, command: string?)
-	local hc = split_command.hc_bin()
-	if not hc then
-		s.cx:toast("error", t("error.no_hc_toast"), t("error.no_hc_hint"))
-		return
-	end
-	if s.busy then
-		return
-	end
-	-- In a glimpse, as open_pane: the new pane starts the terminal itself
-	-- (split_command's start request), from a link sent now. The name comes
-	-- from the tab id's digits, unique among live terminals as the id is.
-	if s.beside and s.win and s.ids then
-		local hex = s.ids :: string
-		s.ids = nil
-		local space_id = space or ("sp" .. string.sub(hex, 1, 32))
-		local tab_id = "tb" .. string.sub(hex, 33, 64)
-		local url = link_url(s, {
-			kind = "start",
-			name = split_command.name(string.sub(hex, 33)),
-			cwd = dir,
-			space = space_id,
-			tab = tab_id,
-			run = command,
-		})
-		log("start by link", url)
-		s.cx:open(url)
-		s.cx:exit(0)
-		return
-	end
-	s.busy = true
-	random_hex(function(hex)
-		if not hex then
-			s.busy = false
-			s.cx:toast("error", t("error.no_id"))
-			s.cx:render()
-			return
-		end
-		local space_id = space or ("sp" .. string.sub(hex, 1, 32))
-		local tab_id = "tb" .. string.sub(hex, 33, 64)
-		log("start shell", dir, space_id, tab_id)
-		run({
-			hc, "run", "--bg", "--keep", "--no-parent", "--json",
-			"--cwd", dir,
-			"--label", "herdr.space=" .. space_id,
-			"--label", "herdr.tab=" .. tab_id,
-		}, nil, function(ok, out, err)
-			s.busy = false
-			if not ok then
-				s.cx:toast("error", t("error.hc_run_failed"), err)
-				s.cx:render()
-				return
-			end
-			local okj, doc = pcall(tern.json.decode, out)
-			if not okj or type(doc) ~= "table" or type(doc.address) ~= "string" then
-				s.cx:toast("error", t("error.hc_run_unreadable"))
-				s.cx:render()
-				return
-			end
-			local address: string = doc.address
-			if not command then
-				open_pane(s, address, dir)
-				return
-			end
-			-- Opened either way: a shell that didn't get the command is still
-			-- the new tab, and the command can be typed by hand.
-			s.busy = true
-			run({ hc, "send", address, command }, nil, function(sok, _out, serr)
-				s.busy = false
-				if not sok then
-					log("hc send failed", address, command, serr)
-				end
-				open_pane(s, address, dir)
-			end)
+	local hex = s.ids
+	if not hex then
+		s.cx:toast("error", t("error.no_id"))
+		-- Try again for the next Enter.
+		random_hex(function(h)
+			s.ids = h
 		end)
-	end)
+		return
+	end
+	-- Used once: split_self fetches fresh ids when its Split fails.
+	s.ids = nil
+	open_split(s, {
+		kind = "start",
+		name = split_command.name(string.sub(hex, 33)),
+		cwd = dir,
+		space = space or ("sp" .. string.sub(hex, 1, 32)),
+		tab = "tb" .. string.sub(hex, 33, 64),
+		run = command,
+	}, dir)
 end
 
 -- A folder for a new space, or a space to add a tab to, has been chosen: on

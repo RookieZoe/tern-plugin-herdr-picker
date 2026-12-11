@@ -139,7 +139,7 @@ The plugin has two halves, and each comes from a different machine:
 
 | Install on | Gives you |
 |---|---|
-| The machine you're sitting at (the client) | The key and the **Herdr: open** command, and the fallback below |
+| The machine you're sitting at (the client) | The key and the **Herdr: open** command, and opening the pane the block ends with |
 | The remote host | The Herdr block itself, and **New Herdr block** in the command palette |
 
 So install it on both (see [On a remote host](#on-a-remote-host)). With only one:
