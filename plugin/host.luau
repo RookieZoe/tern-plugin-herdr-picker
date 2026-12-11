@@ -617,20 +617,11 @@ local function focus(tern_exe: string, block: string)
 	end, block)
 end
 
--- Splits this block (`tern split <target>`) with `request`'s command, then
--- closes it, so the new pane takes its place, and focuses the new pane. A
--- failure leaves the block open with a toast.
-local function split_self(s: State, request: SplitCommand.Request, cwd: string)
-	local tern_exe = tern_bin()
-	local hc = split_command.hc_bin()
-	if not hc then
-		s.cx:toast("error", t("error.no_hc_toast"), t("error.no_hc_hint"))
-		return
-	end
-	if not tern_exe then
-		s.cx:toast("error", t("error.no_tern"))
-		return
-	end
+-- Splits the target pane, this block unless `target=` named another,
+-- through the `tern` CLI with `request`'s command, then closes this block, so
+-- the new pane takes its place, and focuses the new pane. A failure leaves
+-- the block open with a toast.
+local function split_target(s: State, tern_exe: string, hc: string, request: SplitCommand.Request, cwd: string)
 	local argv = { tern_exe, "split", s.target, "right", "--json" }
 	if cwd ~= "" then
 		table.insert(argv, "--cwd")
@@ -647,11 +638,6 @@ local function split_self(s: State, request: SplitCommand.Request, cwd: string)
 		if not ok then
 			log("tern split failed", err)
 			s.cx:toast("error", t("error.split_failed"), err)
-			if request.kind == "start" then
-				random_hex(function(h)
-					s.ids = h
-				end)
-			end
 			s.cx:render()
 			return
 		end
@@ -660,24 +646,35 @@ local function split_self(s: State, request: SplitCommand.Request, cwd: string)
 		-- Close this block first, so its closing doesn't move the focus.
 		s.cx:exit(0)
 		if block then
-			focus(tern_exe :: string, block)
+			focus(tern_exe, block)
 		end
 	end, s.target)
 end
 
--- Opens a Split running `request`'s command, as the block's last act. The
--- link names no pane id of this host's: a window attached to this host
--- numbers panes differently, so only the window's own `beside` goes in it.
--- This host's `hc` path goes along, since the Split's command runs here.
+-- Opens a Split running `request`'s command, as the block's last act, or
+-- leaves the block open with a toast. The link names no pane id of this
+-- host's: a window attached to this host numbers panes differently, so only
+-- the window's own `beside` goes in it. This host's `hc` path goes along,
+-- since the Split's command runs here.
 local function open_split(s: State, request: SplitCommand.Request, cwd: string)
+	local hc = split_command.hc_bin()
+	if not hc then
+		s.cx:toast("error", t("error.no_hc_toast"), t("error.no_hc_hint"))
+		return
+	end
 	if not s.beside then
-		split_self(s, request, cwd)
+		local tern_exe = tern_bin()
+		if not tern_exe then
+			s.cx:toast("error", t("error.no_tern"))
+			return
+		end
+		split_target(s, tern_exe, hc, request, cwd)
 		return
 	end
 	local url = link.encode({
 		request = request,
 		cwd = if request.kind == "attach" and cwd ~= "" then cwd else nil,
-		hc = split_command.hc_bin(),
+		hc = hc,
 		beside = tonumber(s.beside),
 		side = if s.side == "down" then "down" else "right",
 		win = s.win,
@@ -687,27 +684,52 @@ local function open_split(s: State, request: SplitCommand.Request, cwd: string)
 	s.cx:exit(0)
 end
 
--- Opens a Split attached to `address`, or, when a block already runs
--- `hc attach` on it (by the list's own `tern ls`), focuses that block.
+-- Closes this block and focuses `existing`, the block already running
+-- `hc attach` on `address`. Closing first, so its closing doesn't take the
+-- focus back; the process outlives the block.
+local function focus_existing(s: State, tern_exe: string, address: string, existing: number)
+	log("already open", address, "in", existing)
+	s.cx:exit(0)
+	focus(tern_exe, tostring(existing))
+end
+
+-- Opens a Split attached to `address`, or focuses the block already running
+-- `hc attach` on it. In a glimpse that is judged by the list's own `tern ls`
+-- (nothing async before the link); in a block of its own, by asking Tern
+-- afresh, since the block may have closed since the list was drawn and
+-- `tern split` doesn't broadcast.
 local function open_pane(s: State, address: string, cwd: string)
-	local existing = s.attached[address]
 	local tern_exe = tern_bin()
-	if existing and tern_exe then
-		-- Close this block first, so its closing doesn't take the focus back;
-		-- the process outlives the block.
-		log("already open", address, "in", existing)
-		s.cx:exit(0)
-		focus(tern_exe, tostring(existing))
-		return
+	local request: SplitCommand.Request = { kind = "attach", address = address }
+	if not tern_exe then
+		open_split(s, request, cwd)
+	elseif s.beside then
+		local existing = s.attached[address]
+		if existing then
+			focus_existing(s, tern_exe, address, existing)
+		else
+			open_split(s, request, cwd)
+		end
+	else
+		s.busy = true
+		load_tern_ls(s, function(out)
+			s.busy = false
+			local existing = terminal_list.attached(out, s.panes)[address]
+			if existing then
+				focus_existing(s, tern_exe :: string, address, existing)
+			else
+				open_split(s, request, cwd)
+			end
+		end)
 	end
-	open_split(s, { kind = "attach", address = address }, cwd)
 end
 
 -- Starts a shell in `dir` under `space` and a tab the Herdr app doesn't know
 -- yet, in a new Split whose command starts it (split_command's start
 -- request). Without `space`, a fresh id makes a new space (docs/adr/0001).
 -- Ids are "sp"/"tb" .. 32 hex digits, the shape of the Herdr app's own, from
--- `s.ids`, fetched when the block opened; the Terminal's name comes from the
+-- `s.ids`, fetched when the block opened and kept until it closes (a Split
+-- that fails to open never ran `hc run`); the Terminal's name comes from the
 -- tab id's digits, unique among live terminals as the id is. With `command`
 -- (an Agent CLI's), it is typed into the new shell, so quitting the agent
 -- leaves the shell in that folder. A failed `hc run` shows in the Split.
@@ -721,8 +743,6 @@ local function start_shell(s: State, dir: string, space: string?, command: strin
 		end)
 		return
 	end
-	-- Used once: split_self fetches fresh ids when its Split fails.
-	s.ids = nil
 	open_split(s, {
 		kind = "start",
 		name = split_command.name(string.sub(hex, 33)),

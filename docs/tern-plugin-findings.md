@@ -119,7 +119,9 @@ Checked on macOS with Tern 0.9.35, 2026-11-25/26, first with a throwaway probe p
   sends `attach?` at once (whether it is open already comes from the list's own `tern ls`), and
   New space / New tab send `start?`, whose pane runs `hc run --name hp-<hex>` (ids fetched when
   the block opens), `hc send` for an agent, then `hc attach hp-<hex>`. The token stays, as a
-  second guard.
+  second guard. A block in a pane of its own runs the same Split command through `tern split`
+  (below), so the host half never runs `hc run` or `hc send` itself, and a failed `hc run` shows
+  in the Split.
 - A block can't turn into a terminal. To "replace" itself, the Herdr block runs
   `tern split <cx.pane> right --json -- <cmd>` from the host half, then `cx:exit(0)`: the new pane
   takes over the closed block's slot. `tern split` leaves the focus where it was, so the block then
