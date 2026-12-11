@@ -96,11 +96,12 @@ return function(given: any)
 	-- New space / New tab, started by the Split itself: start the Terminal
 	-- under the name the block chose, type the Agent CLI's command into it
 	-- when there is one, mark the Split idle, attach. On `hc run` failure it
-	-- waits for Enter, so the error stays readable.
+	-- waits for Enter, so the error stays readable, then exits 0: Tern keeps a
+	-- block whose program failed open (and notifies), so Enter would not close it.
 	-- Args: $0 hc, $1 name, $2 cwd, $3 space id, $4 tab id, $5 command or "".
 	local SH_START = [[n="$1"
 "$0" run --bg --keep --no-parent --name "$n" --cwd "$2" --label "herdr.space=$3" --label "herdr.tab=$4" >/dev/null || {
-	printf '\nhc run failed; press Enter to close. '; read _; exit 1; }
+	printf '\nhc run failed; press Enter to close. '; read _; exit 0; }
 [ -z "$5" ] || "$0" send "$n" "$5" >/dev/null
 printf '\033]7501;state=idle\007'
 exec "$0" attach "$n"]]
@@ -130,7 +131,7 @@ exec "$0" attach "$n"]]
 		end
 		local line = h .. " run --bg --keep --no-parent --name " .. req.name .. " --cwd " .. ps_quote(req.cwd)
 			.. " --label herdr.space=" .. req.space .. " --label herdr.tab=" .. req.tab .. " | Out-Null; "
-			.. "if ($LASTEXITCODE -ne 0) { Read-Host 'hc run failed; press Enter to close' | Out-Null; exit 1 }; "
+			.. "if ($LASTEXITCODE -ne 0) { Read-Host 'hc run failed; press Enter to close' | Out-Null; exit 0 }; "
 		if req.run then
 			line ..= h .. " send " .. req.name .. " " .. ps_quote(req.run) .. " | Out-Null; "
 		end
