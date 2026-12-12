@@ -200,6 +200,12 @@ From Tern's docs (UI nodes › picker) and checked in a host-half block on Tern 
 - `layout = "tree"` draws depth guides and a chevron: each item's `depth` indents it, `open = true`
   / `false` draws the chevron open or shut, and an item without `open` is a leaf. Folding is the
   plugin's job: it leaves the children out.
+- Tern 0.9.53 added `resize` (a corner grip on text areas) and `repeat(auto-fill | auto-fit, …)`
+  grid tracks to plugin style sheets. Both only apply to a block that draws its own nodes with a
+  style sheet; the `picker` node has neither a text area nor a grid, so the plugin doesn't use
+  them. A card grid of panes would mean dropping the `picker` node and redrawing everything it
+  gives (filter, hits, tabs, badges, tree, actions, states) for a list that is a grouped tree
+  anyway.
 
 ## Icons
 
