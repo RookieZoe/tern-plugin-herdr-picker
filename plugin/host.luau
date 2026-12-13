@@ -101,9 +101,14 @@ end
 -- `pane`, when given, is passed as TERN_PANE so the `tern` CLI works on the
 -- window showing that pane.
 local function run(argv: { string }, stdin: string?, cb: (ok: boolean, out: string, err: string) -> (), pane: string?)
-	local env: { [string]: string } = { NO_COLOR = "1" }
+	-- No NO_COLOR here. This same call can auto-start herdr's core, and the
+	-- core keeps its own environment for every terminal it spawns: NO_COLOR
+	-- would outlive the call and strip color from Codex, Claude Code, agy and
+	-- every other agent that honours it. The JSON and CLI output parsed below
+	-- carries no escapes anyway.
+	local env: { [string]: string }? = nil
 	if pane then
-		env.TERN_PANE = pane
+		env = { TERN_PANE = pane }
 	end
 	local ok, spawn_err = pcall(tern.process.run, argv,
 		{ timeout_ms = TIMEOUT_MS, env = env, stdin = stdin },
