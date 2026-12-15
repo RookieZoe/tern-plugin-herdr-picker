@@ -277,6 +277,10 @@ Checked on Tern 0.9.36, on screen (2026-11-27). Tern's docs: https://docs.stenci
   `switch_host`, so 0.5.10's Mac key ⌘⇧H is dropped (`plugin bind left out: the preset binds these
   keys keys="cmd+shift+h" action="plugin.herdr-picker.open"` in `tern.log`). Ctrl+Alt+H is still free
   on PCs. The default chords per action are in `tern docs reference/actions`.
+- Settings › Keyboard lists a plugin command by its action name (`plugin.herdr-picker.open`), with
+  the fixed description "A plugin's action." `tern.command`'s `title` and `group`, localized or not,
+  only reach the palette, and `CommandDef` has no field for that page (Tern 0.9.56). A `ui.shortcut`
+  label does show there, but only for a UI bundle's chord while focus is inside it.
 
 ## Randomness
 
