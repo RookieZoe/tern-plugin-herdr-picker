@@ -280,7 +280,8 @@ Checked on Tern 0.9.36, on screen (2026-11-27). Tern's docs: https://docs.stenci
 - Settings › Keyboard lists a plugin command by its action name (`plugin.herdr-picker.open`), with
   the fixed description "A plugin's action." `tern.command`'s `title` and `group`, localized or not,
   only reach the palette, and `CommandDef` has no field for that page (Tern 0.9.56). A `ui.shortcut`
-  label does show there, but only for a UI bundle's chord while focus is inside it.
+  label does show there, but only for a UI bundle's chord while focus is inside it. Requested upstream in
+  [stencil-hq/tern-sdk#563](https://github.com/stencil-hq/tern-sdk/issues/563).
 
 ## Randomness
 
