@@ -18,6 +18,19 @@ the manifest's `locales`, `default_locale` and `[l10n.<tag>]` (0.5.8 uses them, 
 block or a picker is placed: `How`, `BlockOpts`, `FloatOpts`, `cx:pick` and the `overlay` node are as
 described below.
 
+Rechecked against Tern 0.9.56 for 0.5.10 (2026-12-15). The plugin API changes from 0.9.54 to 0.9.56
+are all about restricted UI bundles, which this plugin doesn't use (it draws its block from the host
+half with `tern.ui.node`):
+- each UI is a named `[ui.<name>]` table (`entry`, `slot`, `styles`, `modules`, `capabilities`);
+- a UI's capabilities are granted per entry in Settings › Plugins, not on install;
+- the CSS variables `--pop-bg`, `--modal-bg` and the like are gone;
+- a window entry can mount a UI with no pane (`tern.ui.mount`) in the sidebar, the widget bar, a
+  popover, `overlay.modal`, a context menu or a command lens block.
+
+The approval only gates `ui.cap` and `cx.cap`. `tern.process.run`, `tern.fs`, `cx.session` and
+`cx.layout` need none. What did break is the Mac key: see [Logs and keys](#logs-and-keys).
+Tern 0.9.56 ships its docs offline: `tern docs`, `tern docs <page>`, `tern docs search <words>`.
+
 ## Command palette
 
 - A plugin can't add a category (a tab such as Hosts or Sessions) to the command palette.
@@ -260,6 +273,10 @@ Checked on Tern 0.9.36, on screen (2026-11-27). Tern's docs: https://docs.stenci
   dropped there (the Linux daemon log: `plugin bind left out: the preset binds these keys
   keys="ctrl+shift+h"`). `ctrl+alt+h` and `ctrl+alt+shift+h` are free in 0.9.35's preset (its
   default chords are in the binary's strings as `pc:…` / `apple:…`); 0.5.3 uses them.
+- Tern 0.9.56 takes ⇧⌘H for `replace_in_project` (PC: Ctrl+Alt+Shift+H) and keeps ⌃⌘H for
+  `switch_host`, so 0.5.10's Mac key ⌘⇧H is dropped (`plugin bind left out: the preset binds these
+  keys keys="cmd+shift+h" action="plugin.herdr-picker.open"` in `tern.log`). Ctrl+Alt+H is still free
+  on PCs. The default chords per action are in `tern docs reference/actions`.
 
 ## Randomness
 
