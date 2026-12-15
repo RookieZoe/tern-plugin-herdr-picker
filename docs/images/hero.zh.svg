@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
   <title id="title">Herdr Picker</title>
-  <desc id="desc">一个 Tern 插件：按 Command Shift H，按 agent 状态挑一个 herdr-core 窗格，它会在你原来所在窗格的右侧打开。</desc>
+  <desc id="desc">一个 Tern 插件：按 Control Option H，按 agent 状态挑一个 herdr-core 窗格，它会在你原来所在窗格的右侧打开。</desc>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#f6f8fa"/>
@@ -16,9 +16,9 @@
     <text x="64" y="240" font-size="22" fill="#59636e">挑一个窗格、新建 space，或给 space 加标签页。</text>
     <g id="keys" transform="translate(64 272)" font-size="22" font-weight="600" text-anchor="middle">
       <rect width="44" height="44" rx="9" fill="#fff" stroke="#d0d7de" stroke-width="1.5"/>
-      <text x="22" y="30">⌘</text>
+      <text x="22" y="30">⌃</text>
       <rect x="54" width="44" height="44" rx="9" fill="#fff" stroke="#d0d7de" stroke-width="1.5"/>
-      <text x="76" y="30">⇧</text>
+      <text x="76" y="30">⌥</text>
       <rect x="108" width="44" height="44" rx="9" fill="#fff" stroke="#d0d7de" stroke-width="1.5"/>
       <text x="130" y="30">H</text>
       <text x="172" y="29" font-size="20" font-weight="400" fill="#59636e" text-anchor="start">在当前窗格旁打开</text>

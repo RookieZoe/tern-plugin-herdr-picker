@@ -58,7 +58,7 @@ tern plugin list   # herdr-picker <version> … ready
 
 ## 用法
 
-按 **⌘⇧H**（Linux 和 Windows 上是 **Ctrl+Alt+H**），或在命令面板里运行 **Herdr: open**：Herdr block
+按 **⌃⌥H**（**Ctrl+Alt+H**），或在命令面板里运行 **Herdr: open**：Herdr block
 会以卡片形式浮在整个标签页上方。它提供 **Open a pane**、**New space** 和 **New tab** 三项；每一项都在同一张卡片里继续，
 Esc 返回上一步，在第一步时则关闭卡片，点击卡片外面也会关闭。
 
@@ -69,12 +69,12 @@ Esc 返回上一步，在第一步时则关闭卡片，点击卡片外面也会�
 
 | 命令 | macOS | Linux、Windows | Action 名 |
 |---|---|---|---|
-| **Herdr: open** | ⌘⇧H | Ctrl+Alt+H | `plugin.herdr-picker.open` |
+| **Herdr: open** | ⌃⌥H | Ctrl+Alt+H | `plugin.herdr-picker.open` |
 
-Linux 和 Windows 上不用 Ctrl+Shift+H，因为 Tern 自己的快捷键已经占用了它。
+0.5.11 之前 macOS 上的快捷键是 ⌘⇧H，Tern 0.9.56 把它给了「在项目中替换」；插件的快捷键一旦与 Tern 自己的快捷键冲突，就会被 Tern 丢弃。
 
-要改快捷键，在 Tern 的 `settings.json` 的 `keybinds` 里映射这个 action 名；给一个空列表
-（`"cmd+shift+h": []`）即可关掉它。0.5.8 之前有下方、右侧两条命令；绑到 `plugin.herdr-picker.open-right` 的快捷键现在不再起作用。
+要改快捷键，打开 设置 › 键盘，找到 **Herdr: open**，点 **+** 录一个新键（键帽上的 **×** 删除它）。Tern 把改动以这个 action 名存进
+`settings.json` 的 `keybinds`，也可以直接手写；给一个空列表（`"ctrl+alt+h": []`）即可关掉它。0.5.8 之前有下方、右侧两条命令；绑到 `plugin.herdr-picker.open-right` 的快捷键现在不再起作用。
 
 最后得到的窗格运行 `hc attach <address>`。关闭它不会询问是否结束 `hc`，而且只是断开连接：
 herdr-core 里的终端会继续运行。
@@ -161,7 +161,7 @@ herdr-core 也必须在主机上运行：block 只能看到会话所属主机上
 其余操作都可以点按：各行、**All**、**Agents** 和 **Terminals** 标签、**Create here** 以及 **..**。选单的 **Done**
 按钮（或把选单往下拖）返回上一步，在第一步时则关闭 block。在 iPhone 上点一下一行就相当于按 ↵；在 iPad 上第一下选中，第二下才生效。
 
-在手机上也装一份插件是可选的，只在用外接键盘、想要 **⌘⇧H** 时才值得。从
+在手机上也装一份插件是可选的，只在用外接键盘、想要 **⌃⌥H** 时才值得。从
 [Releases](https://github.com/RookieZoe/tern-plugin-herdr-picker/releases) 下载 `herdr-picker-<version>.zip`，
 解压，把 `herdr-picker` 文件夹放进 文件 › 我的 iPhone（或 iPad）› Tern › Plugins（如果是在别处解压的，可以通过
 iCloud 云盘或隔空投送传过去）。如果没有出现，彻底关闭 Tern 再重新打开。在主机上运行 `tern plugin install … --force`

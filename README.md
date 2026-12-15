@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="docs/images/hero.en.svg" width="100%" alt="Herdr Picker, a Tern plugin: press ⌘⇧H, pick a herdr-core pane by its agent status, and it opens beside the pane you're in">
+  <img src="docs/images/hero.en.svg" width="100%" alt="Herdr Picker, a Tern plugin: press ⌃⌥H, pick a herdr-core pane by its agent status, and it opens beside the pane you're in">
 </p>
 
 <p align="center">English | <a href="README.zh-CN.md">简体中文</a></p>
 
 Herdr Picker is a Tern plugin for [herdr-core](https://herdr.dev) (`hc`). Press
-**⌘⇧H** (**Ctrl+Alt+H** on Linux and Windows) and a card opens over the tab. **Open a pane** lists every
+**⌃⌥H** (**Ctrl+Alt+H**) and a card opens over the tab. **Open a pane** lists every
 running herdr-core pane grouped by herdr space, with each agent's logo and status; pick one and it opens on the
 right of the pane you were in (or below it, with ⇧↵), attached with `hc attach`.
 

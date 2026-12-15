@@ -3,7 +3,7 @@
 -- (`herdr-picker.herdr`, see host.luau) as a glimpse over the tab, and the
 -- `tern-herdr-picker:` link route that opens the pane it ends with.
 --
---   Herdr: open     (⌘⇧H; Ctrl+Alt+H on Linux and Windows)
+--   Herdr: open     (⌃⌥H, Ctrl+Alt+H)
 --
 -- The block offers open a pane / new space / new tab; the pane it ends with
 -- opens beside the pane that had the focus, on its right (Enter) or below it
@@ -11,14 +11,12 @@
 -- (plugin.herdr-picker.open).
 
 local KIND = "herdr-picker.herdr"
-local MAC = tern.runtime.os == "macos" or tern.runtime.os == "ios"
 local t = tern.i18n.t -- messages from locales/<lang>.toml
 
--- The default key per platform. On a Mac, ⌘⇧H. Elsewhere `cmd` would be the
--- Windows/Super key, and Tern's Linux/Windows preset already binds
--- Ctrl+Shift+H (a plugin key the preset binds is dropped), so Ctrl+Alt+H,
--- free there.
-local KEY = if MAC then "cmd+shift+h" else "ctrl+alt+h"
+-- The default key, Ctrl+Alt+H (⌃⌥H) everywhere: Tern drops a plugin key its
+-- own keys already use, and 0.9.56 binds ⇧⌘H (Replace in project) and ⌃⌘H
+-- (Switch host) on a Mac and Ctrl+Shift+H elsewhere.
+local KEY = "ctrl+alt+h"
 
 -- Tokens of the Herdr blocks this window opened. The block's link reaches
 -- every window attached to its host (`cx:open` from a process callback, not

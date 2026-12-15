@@ -65,7 +65,7 @@ Works on macOS, Linux and Windows.
 
 ## Usage
 
-Press **⌘⇧H** (**Ctrl+Alt+H** on Linux and Windows), or run **Herdr: open** from the palette: the
+Press **⌃⌥H** (**Ctrl+Alt+H**), or run **Herdr: open** from the palette: the
 Herdr block opens as a card over the whole tab. It offers **Open a pane**, **New space** and **New
 tab**; each goes on in the same card, and Esc goes back a step, or closes the card from the first
 one, as a click outside it does.
@@ -76,12 +76,14 @@ tab of its own instead, and the pane you end up with takes the block's place.
 
 | Command | macOS | Linux, Windows | Action name |
 |---|---|---|---|
-| **Herdr: open** | ⌘⇧H | Ctrl+Alt+H | `plugin.herdr-picker.open` |
+| **Herdr: open** | ⌃⌥H | Ctrl+Alt+H | `plugin.herdr-picker.open` |
 
-Linux and Windows don't get Ctrl+Shift+H because Tern's own keys already use it there.
+Before 0.5.11 the macOS key was ⌘⇧H, which Tern 0.9.56 took for Replace in project; Tern drops a
+plugin key that its own keys already use.
 
-To change the key, map the action name in the `keybinds` of Tern's `settings.json`; an empty list
-(`"cmd+shift+h": []`) turns it off. Before 0.5.8 there were two commands, below and right; a
+To change the key, open Settings › Keyboard, find **Herdr: open** and record one with **+** (**×**
+on a keycap removes it). Tern keeps the change as the action name in the `keybinds` of its
+`settings.json`, where you can also write it by hand; an empty list (`"ctrl+alt+h": []`) turns it off. Before 0.5.8 there were two commands, below and right; a
 binding to `plugin.herdr-picker.open-right` no longer does anything.
 
 The pane you end up with runs `hc attach <address>`. Closing it doesn't ask whether to end `hc`, and
@@ -186,7 +188,7 @@ down) goes back a step, or closes the block from the first one. On iPhone one ta
 ↵ does; on iPad the first tap selects it and a second acts on it.
 
 Installing the plugin on the phone as well is optional, and only worth it with an external
-keyboard, for **⌘⇧H**. Download `herdr-picker-<version>.zip` from
+keyboard, for **⌃⌥H**. Download `herdr-picker-<version>.zip` from
 [Releases](https://github.com/RookieZoe/tern-plugin-herdr-picker/releases), unzip it, and put the
 `herdr-picker` folder in Files › On My iPhone (or iPad) › Tern › Plugins (via iCloud Drive or
 AirDrop, if you unzipped it elsewhere). If it doesn't show up, kill Tern and open it again.

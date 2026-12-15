@@ -1,11 +1,10 @@
 <p align="center">
-  <img src="docs/images/hero.zh.svg" width="100%" alt="Herdr Picker，一个 Tern 插件：按 ⌘⇧H，按 agent 状态挑一个 herdr-core 窗格，它会在你所在的窗格旁打开">
+  <img src="docs/images/hero.zh.svg" width="100%" alt="Herdr Picker，一个 Tern 插件：按 ⌃⌥H，按 agent 状态挑一个 herdr-core 窗格，它会在你所在的窗格旁打开">
 </p>
 
 <p align="center"><a href="README.md">English</a> | 简体中文</p>
 
-Herdr Picker 是一个用于 [herdr-core](https://herdr.dev)（`hc`）的 Tern 插件。按 **⌘⇧H**（Linux 和 Windows
-上是 **Ctrl+Alt+H**），标签页上方会浮出一张卡片。**打开窗格** 按 herdr space 分组列出所有正在运行的 herdr-core
+Herdr Picker 是一个用于 [herdr-core](https://herdr.dev)（`hc`）的 Tern 插件。按 **⌃⌥H**（**Ctrl+Alt+H**），标签页上方会浮出一张卡片。**打开窗格** 按 herdr space 分组列出所有正在运行的 herdr-core
 窗格，带每个 agent 的图标和状态；选中一个，它就会在你原来所在窗格的右侧打开（按 ⇧↵ 则开在下方），通过
 `hc attach` 连接。
 
