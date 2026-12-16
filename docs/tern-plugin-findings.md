@@ -31,6 +31,21 @@ The approval only gates `ui.cap` and `cx.cap`. `tern.process.run`, `tern.fs`, `c
 `cx.layout` need none. What did break is the Mac key: see [Logs and keys](#logs-and-keys).
 Tern 0.9.56 ships its docs offline: `tern docs`, `tern docs <page>`, `tern docs search <words>`.
 
+Rechecked against Tern 0.9.58 (2026-12-16). The plugin API changes from 0.9.56 to 0.9.58 need nothing
+here:
+- `cx:notify` and the `notification_action` event post a system notification while Tern is in the
+  background. The block is used with Tern in front, so it has nothing to post.
+- `cx.session:clear_alert(pane)` clears a pane's alert (its inbox entry and tab mark) without moving
+  the focus, and `cx.layout:focus` now clears the alert too. So `window.luau` refocusing an open pane
+  also clears its alert. Not checked: whether `tern focus`, which the host half runs, does the same.
+  `clear_alert` could wipe the `bell` entry left by the chip-free shell split (see
+  [Opening, focusing and replacing blocks](#opening-focusing-and-replacing-blocks)), but it is window-only and would race
+  the bell, so that way stays closed.
+- A `scroll` node with `report = true` reports where it rests; `{ "focus", tern.json.null }` in
+  `cx:frame` ends typing and lowers a touch keyboard; `editor_hover` fills a file editor's hover card;
+  a drop zone's `data-drop-accept` filters payloads; `tern.ui.md` takes the text's folder. None is
+  used here.
+
 ## Command palette
 
 - A plugin can't add a category (a tab such as Hosts or Sessions) to the command palette.
