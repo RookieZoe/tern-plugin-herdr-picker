@@ -331,6 +331,12 @@ local function show(tern_exe: string, how: "focus" | "unpark", block: string)
 	end, block)
 end
 
+-- The block `tern split --json` or `tern new tab --json` says it made.
+local function created_block(out: string): string?
+	local ok, doc = pcall(tern.json.decode, out)
+	return if ok and type(doc) == "table" and type(doc.block) == "number" then tostring(doc.block) else nil
+end
+
 -- Carries out the plan for `intent`, the block's last act unless it toasts.
 -- `fresh`: the `tern ls` a `refresh` plan asked for, as attached blocks.
 -- `s.ids` stay until the block closes: a Split that fails to open never ran
@@ -381,8 +387,7 @@ local function act(s: State, intent: SplitPlan.Intent, fresh: { [string]: Termin
 				s.cx:render()
 				return
 			end
-			local okj, doc = pcall(tern.json.decode, out)
-			local block = if okj and type(doc) == "table" and type(doc.block) == "number" then tostring(doc.block) else nil
+			local block = created_block(out)
 			-- Close this block first, so its closing doesn't move the focus.
 			s.cx:exit(0)
 			if block then
@@ -475,10 +480,16 @@ local function install_update(s: State)
 		doing = t("update.doing", { version = version }),
 		done = t("update.done"),
 		failed = t("update.failed"),
-	}), nil, function(ok, _out, err)
+	}), nil, function(ok, out, err)
 		s.busy = false
 		if ok then
+			-- Close this block first, so its closing doesn't move the focus.
+			-- `tern new tab` opens the tab behind the one shown.
+			local block = created_block(out)
 			s.cx:exit(0)
+			if block then
+				show(tern_exe, "focus", block)
+			end
 		else
 			log("tern new tab failed", err)
 			s.cx:toast("error", t("error.update_failed"), err)

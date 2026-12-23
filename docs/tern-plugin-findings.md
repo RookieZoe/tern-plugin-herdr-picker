@@ -78,6 +78,8 @@ Tern has no plugin update: no command, and it never compares versions. `tern plu
 git carries `.tern-origin.json` (`url`, `path`, `commit`). So the plugin updates itself since 0.5.12
 (`plugin/update.luau`): it asks GitHub for the latest release and installs that tag's archive as a
 local folder, in a tab opened with `tern new tab` (a glimpse block can't name a pane to split).
+`tern new tab` opens the tab behind the one shown, so `tern focus` follows with the block it returned
+(0.5.12 left that out, and its progress and closing words went unseen).
 
 ## Command palette
 
