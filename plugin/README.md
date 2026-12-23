@@ -121,8 +121,9 @@ Type to filter, ↑/↓ to move (they wrap around at either end), ↵ to attach.
 ![Open a pane: the All, Agents and Terminals tabs over a tree of herdr spaces, each agent with its logo and status](https://github.com/RookieZoe/tern-plugin-herdr-picker/raw/main/docs/images/pick.en.jpg)
 
 A pane already attached in a Tern block, by this plugin or not, shows a check. Picking it closes the
-Herdr block and focuses that block instead of attaching again; a parked one comes back in a tab of its
-own (Tern 1.0.2 or later).
+Herdr block and focuses that block instead of attaching again; a parked one comes back beside the
+focused pane, on its right with ↵ or below it with ⇧↵ (Tern 1.0.2 or later). On a remote Tern host it
+comes back in a tab of its own.
 
 ### New space
 

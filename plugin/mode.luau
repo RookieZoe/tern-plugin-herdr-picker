@@ -49,6 +49,7 @@ export type State = {
 	-- the block opens, so the link can go out from the key handler.
 	ids: string?,
 	attached: { [string]: TerminalList.Attached }, -- address → the Tern block running `hc attach` on it
+	blocks: { [number]: boolean }, -- the Tern blocks in this host's tabs
 	collapsed: { [string]: boolean }, -- pick: space groups folded shut
 	clis: { Found }?, -- the Agent CLIs installed here; nil until detected
 	clis_failed: boolean, -- detection failed: only the plain terminal is offered

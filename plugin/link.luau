@@ -20,6 +20,7 @@ export type Link = {
 	beside: number?, -- the window's own pane id to open beside
 	side: "right" | "down",
 	win: string?, -- the token of the window that opened the block
+	parked: number?, -- attach only: the parked pane already on the Terminal, to bring back instead of a Split
 }
 
 -- A link of this protocol with a parameter of the wrong shape. `win` is kept
@@ -61,6 +62,7 @@ return function(tern: any)
 			action = "attach"
 			add("addr", req.address)
 			add("cwd", l.cwd)
+			add("parked", if l.parked then tostring(l.parked) else nil)
 		else
 			action = "start"
 			add("name", req.name)
@@ -150,12 +152,10 @@ return function(tern: any)
 		if p.win and not win then
 			return bad
 		end
-		local beside = nil
-		if p.beside then
-			if not string.match(p.beside, "^%d+$") then
+		for _, id in { p.beside or "0", p.parked or "0" } do
+			if not string.match(id, "^%d+$") then
 				return bad
 			end
-			beside = tonumber(p.beside)
 		end
 		local req = if action == "start" then start_request(p) else attach_request(p)
 		if not req then
@@ -166,9 +166,10 @@ return function(tern: any)
 			request = req,
 			cwd = cwd,
 			hc = host_hc(p.hc),
-			beside = beside,
+			beside = if p.beside then tonumber(p.beside) else nil,
 			side = if p.side == "down" then "down" else "right",
 			win = win,
+			parked = if action == "attach" and p.parked then tonumber(p.parked) else nil,
 		}
 		return l
 	end

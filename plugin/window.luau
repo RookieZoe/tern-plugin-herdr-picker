@@ -128,6 +128,21 @@ local function herdr_block(cx: WindowCx, link_pane: number): number?
 	return in_tab or any
 end
 
+-- Puts parked pane `parked` on `side` of `beside`, or beside the focused pane
+-- when it can't go there (a floating pane, or one gone since). One brought
+-- back meanwhile stays where it is. Returns the pane to focus, or nil when it
+-- has closed or won't come back.
+local function bring_back(cx: WindowCx, parked: number, beside: number?, side: Dir): number?
+	local info = cx.session:pane(parked)
+	if not info then
+		return nil
+	end
+	if not info.parked or (beside and cx.layout:move(parked, beside, side)) or cx.layout:unpark(parked) then
+		return parked
+	end
+	return nil
+end
+
 tern.route.link(function(req_link: LinkRequest, cx: WindowCx): RouteDecision?
 	local decoded = link.decode(req_link.url)
 	if not decoded then
@@ -162,7 +177,10 @@ tern.route.link(function(req_link: LinkRequest, cx: WindowCx): RouteDecision?
 	else
 		target = herdr_block(cx, req_link.pane) or cx.session:focused() or req_link.pane
 	end
-	local pane = cx.layout:split(target :: number, side, {
+	-- A parked pane already on the Terminal comes back in the Split's place;
+	-- with none, or one that closed, a Split attaches.
+	local pane = if l.parked then bring_back(cx, l.parked, if info then target else nil, side) else nil
+	pane = pane or cx.layout:split(target :: number, side, {
 		command = command,
 		cwd = if req.kind == "start" then req.cwd else l.cwd,
 	})

@@ -221,6 +221,7 @@ local function load_panes(s: State)
 		else
 			s.panes = l.terminals
 			s.attached = l.attached
+			s.blocks = l.blocks
 		end
 		s.cx:render()
 	end
@@ -345,6 +346,7 @@ local function act(s: State, intent: SplitPlan.Intent, fresh: { [string]: Termin
 		win = s.win,
 		target = s.target,
 		attached = fresh or s.attached,
+		blocks = s.blocks,
 		fresh = fresh ~= nil,
 	})
 	if p.kind == "toast" then
@@ -644,6 +646,7 @@ tern.block.define("herdr", {
 			target = tostring(cx.pane),
 			side = "right",
 			attached = {},
+			blocks = {},
 			collapsed = {},
 			clis_failed = false,
 			busy = false,

@@ -23,6 +23,18 @@ t.test("an attach link round-trips", function()
 	t.eq(link.decode(url), l)
 end)
 
+t.test("an attach link with a parked pane round-trips", function()
+	local l: Link.Link = {
+		request = { kind = "attach", address = "abc" },
+		beside = 7,
+		side = "right",
+		parked = 5312874545153,
+	}
+	local url = link.encode(l)
+	t.eq(url, "tern-herdr-picker:attach?addr=abc&parked=5312874545153&beside=7&side=right")
+	t.eq(link.decode(url), l)
+end)
+
 local NAME = "hp-0123456789abcdef"
 local SPACE = "sp" .. string.rep("ab", 16)
 local TAB = "tb" .. string.rep("cd", 16)
@@ -112,6 +124,7 @@ local BAD: { [string]: string } = {
 	["run with a space"] = START .. "&run=claude%20--yolo",
 	["empty run"] = START .. "&run=",
 	["beside not a number"] = ATTACH .. "addr=abc&beside=7x",
+	["parked not a number"] = ATTACH .. "addr=abc&parked=-1",
 }
 
 t.test("a link with a parameter of the wrong shape is bad", function()
@@ -131,6 +144,7 @@ end)
 t.test("unknown parameters are ignored", function()
 	local l: Link.Link = { request = { kind = "attach", address = "abc" }, side = "right" }
 	t.eq(link.decode(ATTACH .. "addr=abc&x=%3Brm&junk"), l)
+	t.eq((link.decode(START .. "&parked=4") :: any).parked, nil, "a start has no parked pane")
 end)
 
 t.test("an hc that isn't an absolute path to hc or herdr-core is dropped, not run", function()

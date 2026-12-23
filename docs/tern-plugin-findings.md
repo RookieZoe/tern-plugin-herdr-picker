@@ -54,7 +54,11 @@ Rechecked against Tern 1.0.2 (2026-12-23), whose source is now public
   `locale` event. See [Internationalization](#internationalization).
 - `tern ls --json` lists a session's parked blocks in `parked`, blocks of the same shape as a tab's.
   `tern focus` refuses a parked block ("in no tab"); `tern unpark <block>` brings it back in a new
-  last tab and shows it. Before 1.0.2 parked blocks aren't in any session, so the plugin misses them.
+  last tab and shows it, and `tern move <block> right-of <block>` only takes one in a tab. The window
+  half can put it anywhere: `cx.layout:move(parked, target, "right" | "down")` deals it straight from
+  the deck. A window gives this machine's panes the ids `tern ls` shows but packs a remote host's, so
+  the host half sends the parked id along only when `beside` is among its own `tern ls` ids; on a
+  remote host the plugin stays with `tern unpark`. Before 1.0.2 parked blocks aren't in any session, so the plugin misses them.
 - Settings › Keyboard lists a plugin command by its `title`, with the optional `description` under it
   (1.0.1). See [Logs and keys](#logs-and-keys).
 

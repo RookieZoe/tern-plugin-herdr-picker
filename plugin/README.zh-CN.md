@@ -106,7 +106,8 @@ herdr-core 里的终端会继续运行。
 ![打开窗格：全部、Agent、终端三个标签下按 herdr space 排成的树，每个 agent 带图标和状态](https://github.com/RookieZoe/tern-plugin-herdr-picker/raw/main/docs/images/pick.zh.jpg)
 
 已经在某个 Tern block 里连接着的窗格（不论是不是本插件打开的）会显示一个勾。选中它会关闭 Herdr block
-并聚焦那个 block，而不是再连接一次；停靠（park）起来的 block 会回到一个单独的标签页里（需要 Tern 1.0.2 或更新）。
+并聚焦那个 block，而不是再连接一次；停靠（park）起来的 block 会回到当前窗格旁边：↵ 在右侧，⇧↵ 在下方
+（需要 Tern 1.0.2 或更新）。在远程 Tern 主机上，它会回到一个单独的标签页里。
 
 ### New space
 

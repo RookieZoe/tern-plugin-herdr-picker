@@ -33,12 +33,13 @@ export type Outputs = {
 }
 
 -- A live Tern block running `hc attach`. A parked one is in no tab, so
--- `tern focus` refuses it: `tern unpark` brings it back.
+-- `tern focus` refuses it: `tern unpark` or the window half brings it back.
 export type Attached = { block: number, parked: boolean }
 
 export type List = {
 	terminals: { Terminal },
 	attached: { [string]: Attached }, -- address (and a Split's hp- name) → the block on it
+	blocks: { [number]: boolean }, -- every block in a tab, by `tern ls`'s ids
 }
 
 -- What terminal.list adds to hc ls, per address: the herdr.space and
@@ -171,6 +172,22 @@ return function(given: any)
 		return out
 	end
 
+	-- The ids of the blocks in a tab, from `tern ls --json`.
+	local function blocks_in_tabs(stdout: string): { [number]: boolean }
+		local out: { [number]: boolean } = {}
+		local doc = decode(stdout)
+		for _, session in (if doc and type(doc.sessions) == "table" then doc.sessions else {}) do
+			for _, tab in (if type(session) == "table" and type(session.tabs) == "table" then session.tabs else {}) do
+				for _, b in (if type(tab) == "table" and type(tab.blocks) == "table" then tab.blocks else {}) do
+					if type(b) == "table" and type(b.id) == "number" then
+						out[b.id] = true
+					end
+				end
+			end
+		end
+		return out
+	end
+
 	-- The Herdr app writes `where` ("my-app / 2") when it adopts a new Space or
 	-- Tab, so a Terminal started while it is closed has none, and would show as
 	-- its address. Such Terminals get a name in the app's manner, for the list
@@ -257,7 +274,7 @@ return function(given: any)
 			p.agent = p.status ~= nil or known_agent(p.program)
 		end
 		name_unnamed(terms)
-		return { terminals = terms, attached = M.attached(out.tern_ls, terms) }
+		return { terminals = terms, attached = M.attached(out.tern_ls, terms), blocks = blocks_in_tabs(out.tern_ls) }
 	end
 
 	return M

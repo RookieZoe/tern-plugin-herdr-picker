@@ -25,6 +25,7 @@ local function glimpse(over: { [string]: any }?): SplitPlan.Env
 		win = "18c3f2a",
 		target = "4",
 		attached = {},
+		blocks = {},
 		fresh = false,
 	}
 	for k, v in over or {} do
@@ -96,10 +97,30 @@ t.test("an attached Terminal is focused even without hc; without tern it opens a
 	t.eq(split_plan.plan(ATTACH, glimpse({ tern = false, attached = { ["w-12"] = ON_31 } })).kind, "link")
 end)
 
-t.test("a Terminal in a parked block brings that block back, in either kind of block", function()
-	local attached = { ["w-12"] = { block = 31, parked = true } }
-	t.eq(split_plan.plan(ATTACH, glimpse({ attached = attached })), { kind = "unpark", block = "31" })
-	t.eq(split_plan.plan(ATTACH, own({ fresh = true, attached = attached })), { kind = "unpark", block = "31" })
+local PARKED = { ["w-12"] = { block = 31, parked = true } }
+
+t.test("a glimpse has its window bring a parked block back beside the pane, on the side asked", function()
+	for _, side in { "right", "down" } do
+		-- Even without hc: nothing is attached again.
+		local p = split_plan.plan(ATTACH, glimpse({ hc = false, side = side, attached = PARKED, blocks = { [7] = true } }))
+		t.eq(p, {
+			kind = "link",
+			url = link.encode({
+				request = { kind = "attach", address = "w-12" },
+				cwd = "/Users/me/src",
+				beside = 7,
+				side = side :: any,
+				win = "18c3f2a",
+				parked = 31,
+			}),
+		})
+	end
+end)
+
+t.test("a parked block comes back in a tab when the window numbers panes otherwise, or the block is its own", function()
+	local unpark = { kind = "unpark", block = "31" }
+	t.eq(split_plan.plan(ATTACH, glimpse({ attached = PARKED, blocks = { [8] = true } })), unpark)
+	t.eq(split_plan.plan(ATTACH, own({ fresh = true, attached = PARKED, blocks = { [7] = true } })), unpark)
 end)
 
 t.test("no hc is a toast in either kind of block", function()

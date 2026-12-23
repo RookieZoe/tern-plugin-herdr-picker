@@ -30,12 +30,15 @@ export type Env = {
 	win: string?, -- glimpse: the token of the window that opened the block
 	target: string, -- a block of its own: the pane `tern split` splits
 	attached: { [string]: TerminalList.Attached }, -- address → the block running `hc attach` on it
+	blocks: { [number]: boolean }, -- the blocks in this host's tabs, by the host's ids
 	fresh: boolean, -- `attached` comes from a `tern ls` asked after Enter
 }
 
 -- `toast` message and hint are locale keys. `refresh`: ask `tern ls` afresh
 -- and plan again with it as `attached`, `fresh` set. `unpark`: bring the parked
--- block back in a tab of its own, which also focuses it.
+-- block back in a tab of its own, which also focuses it; a glimpse whose
+-- window numbers panes as this host does links instead, and the window puts
+-- the block beside the focused pane, as it does a Split.
 export type Plan =
 	{ kind: "toast", message: string, hint: string? }
 	| { kind: "refresh" }
@@ -69,6 +72,22 @@ return function(tern: any)
 		}
 	end
 
+	-- The link a glimpse ends with, for its window to open `request`.
+	local function link_plan(intent: Intent, request: SplitCommand.Request, env: Env, parked: number?): Plan
+		return {
+			kind = "link",
+			url = link.encode({
+				request = request,
+				cwd = if intent.kind == "attach" and intent.cwd ~= "" then intent.cwd else nil,
+				hc = env.hc,
+				beside = env.beside,
+				side = env.side,
+				win = env.win,
+				parked = parked,
+			}),
+		}
+	end
+
 	function M.plan(intent: Intent, env: Env): Plan
 		if intent.kind == "start" and not env.ids then
 			return { kind = "toast", message = "error.no_id" }
@@ -87,6 +106,12 @@ return function(tern: any)
 			if existing then
 				local block = tostring(existing.block)
 				if existing.parked then
+					-- A window numbers a remote host's panes its own way, so
+					-- the parked block's id means something to it only when
+					-- the id it gave for `beside` is one of this host's.
+					if env.beside and env.blocks[env.beside] then
+						return link_plan(intent, request_of(intent, ""), env, existing.block)
+					end
 					return { kind = "unpark", block = block }
 				end
 				return { kind = "focus", block = block }
@@ -97,21 +122,11 @@ return function(tern: any)
 			return { kind = "toast", message = "error.no_hc_toast", hint = "error.no_hc_hint" }
 		end
 		local request = request_of(intent, env.ids or "")
-		local cwd = if intent.kind == "attach" then intent.cwd else intent.dir
 		if glimpse then
-			return {
-				kind = "link",
-				url = link.encode({
-					request = request,
-					cwd = if intent.kind == "attach" and cwd ~= "" then cwd else nil,
-					hc = hc,
-					beside = env.beside,
-					side = env.side,
-					win = env.win,
-				}),
-			}
+			return link_plan(intent, request, env)
 		end
 		local argv = { env.tern :: string, "split", env.target, "right", "--json" }
+		local cwd = if intent.kind == "attach" then intent.cwd else intent.dir
 		if cwd ~= "" then
 			table.insert(argv, "--cwd")
 			table.insert(argv, cwd)

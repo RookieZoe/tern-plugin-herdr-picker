@@ -135,6 +135,8 @@ t.test("a parked block counts as attached, after any block in a tab", function()
 		t1 = { block = 1, parked = true },
 		t2 = { block = 4, parked = false },
 	})
+	local l = terminal_list.join({ ls = fixture.ls, list = "", tern_ls = tern_ls }, known_agent)
+	t.eq(l and l.blocks, { [4] = true }, "the blocks in a tab, not the parked ones")
 end)
 
 t.test("without terminal.list the list still works, outside any Space", function()
