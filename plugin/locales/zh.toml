@@ -2,6 +2,7 @@
 
 [command]
 open = "Herdr：打开"
+open_description = "打开 herdr-core 窗格，或新建 herdr space、标签页"
 
 [home]
 pick = "打开窗格"

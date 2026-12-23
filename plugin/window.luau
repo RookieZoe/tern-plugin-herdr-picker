@@ -66,21 +66,24 @@ local function open(cx: WindowCx)
 	end
 end
 
--- The palette row. Registered again when Tern's language changes, so its
--- title follows it; that time without keys, which would bind again.
-local function command(keys: boolean)
+-- The palette row, also listed in Settings › Keyboard. Registered again when
+-- Tern's language changes, so its texts follow it. The keys go along each time:
+-- registering an id again replaces its keys too, and without them the shortcut
+-- is gone (seen on Tern 1.0.2).
+local function command()
 	tern.command({
 		id = "open",
 		title = t("command.open"),
+		description = t("command.open_description"),
 		icon = "terminal",
-		keys = if keys then { KEY } else nil,
+		keys = { KEY },
 		run = open,
 	})
 end
 
-command(true)
+command()
 tern.on("locale", function(_ev: LocaleEvent, _cx: WindowCx)
-	command(false)
+	command()
 end)
 
 -- Link route: opens the Split a glimpse block ends with ---------------------

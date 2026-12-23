@@ -3,6 +3,7 @@
 
 [command]
 open = "Herdr: open"
+open_description = "Open a herdr-core pane, or start a new herdr space or tab"
 
 [home]
 pick = "Open a pane"
