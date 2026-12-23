@@ -32,9 +32,13 @@ export type Outputs = {
 	tern_ls: string, -- `tern ls --json`
 }
 
+-- A live Tern block running `hc attach`. A parked one is in no tab, so
+-- `tern focus` refuses it: `tern unpark` brings it back.
+export type Attached = { block: number, parked: boolean }
+
 export type List = {
 	terminals: { Terminal },
-	attached: { [string]: number }, -- address (and a Split's hp- name) → a live block running `hc attach` on it
+	attached: { [string]: Attached }, -- address (and a Split's hp- name) → the block on it
 }
 
 -- What terminal.list adds to hc ls, per address: the herdr.space and
@@ -137,24 +141,32 @@ return function(given: any)
 		return out
 	end
 
-	-- address (or hp- name) → live block, from `tern ls --json`.
-	local function parse_tern_ls(stdout: string): { [string]: number }
-		local out: { [string]: number } = {}
+	-- address (or hp- name) → live block, from `tern ls --json`. A block in a
+	-- tab wins over a parked one on the same Terminal. Tern lists a session's
+	-- parked blocks in its `parked` since 1.0.2; before, they go unseen.
+	local function parse_tern_ls(stdout: string): { [string]: Attached }
+		local out: { [string]: Attached } = {}
 		local doc = decode(stdout)
 		if not doc or type(doc.sessions) ~= "table" then
 			return out
 		end
-		for _, session in doc.sessions do
-			for _, tab in (if type(session) == "table" and type(session.tabs) == "table" then session.tabs else {}) do
-				for _, b in (if type(tab) == "table" and type(tab.blocks) == "table" then tab.blocks else {}) do
-					if type(b) == "table" and type(b.id) == "number" and b.live and b.exited == nil then
-						local addr = split_command.attached(b)
-						if addr and not out[addr] then
-							out[addr] = b.id
-						end
+		local function add(blocks: any, parked: boolean)
+			for _, b in (if type(blocks) == "table" then blocks else {}) do
+				if type(b) == "table" and type(b.id) == "number" and b.live and b.exited == nil then
+					local addr = split_command.attached(b)
+					if addr and not out[addr] then
+						out[addr] = { block = b.id, parked = parked }
 					end
 				end
 			end
+		end
+		for _, session in doc.sessions do
+			for _, tab in (if type(session) == "table" and type(session.tabs) == "table" then session.tabs else {}) do
+				add(if type(tab) == "table" then tab.blocks else nil, false)
+			end
+		end
+		for _, session in doc.sessions do
+			add(if type(session) == "table" then session.parked else nil, true)
 		end
 		return out
 	end
@@ -211,7 +223,7 @@ return function(given: any)
 	-- The live blocks already attached to Terminals, from `tern ls --json`
 	-- (empty when it doesn't read), by address. A Split that started its
 	-- Terminal names it, not its address: `terms` maps such names back.
-	function M.attached(tern_ls: string, terms: { Terminal }): { [string]: number }
+	function M.attached(tern_ls: string, terms: { Terminal }): { [string]: Attached }
 		local attached = parse_tern_ls(tern_ls)
 		for _, p in terms do
 			if p.name and attached[p.name] and not attached[p.address] then

@@ -48,7 +48,7 @@ export type State = {
 	-- Random hex for the next new space / tab's ids and name, fetched when
 	-- the block opens, so the link can go out from the key handler.
 	ids: string?,
-	attached: { [string]: number }, -- address → the Tern block running `hc attach` on it
+	attached: { [string]: TerminalList.Attached }, -- address → the Tern block running `hc attach` on it
 	collapsed: { [string]: boolean }, -- pick: space groups folded shut
 	clis: { Found }?, -- the Agent CLIs installed here; nil until detected
 	clis_failed: boolean, -- detection failed: only the plain terminal is offered

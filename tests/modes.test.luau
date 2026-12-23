@@ -193,7 +193,7 @@ end)
 t.test("pick's sheet marks attached panes and says when there are none", function()
 	local m = build("pick")
 	local p = props()
-	local s = state({ panes = two_tabs(), attached = { ["w1:2"] = 9 } })
+	local s = state({ panes = two_tabs(), attached = { ["w1:2"] = { block = 9, parked = false } } })
 	if m.sheet then
 		m.sheet(s, p, m.rows(s))
 	end

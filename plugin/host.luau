@@ -317,11 +317,12 @@ local function refresh_ids(s: State)
 	end)
 end
 
--- Focuses block `block` through the `tern` CLI.
-local function focus(tern_exe: string, block: string)
-	run({ tern_exe, "focus", block }, nil, function(ok, _out, err)
+-- Brings block `block` to the front through the `tern` CLI: `focus`, or
+-- `unpark` for a parked one.
+local function show(tern_exe: string, how: "focus" | "unpark", block: string)
+	run({ tern_exe, how, block }, nil, function(ok, _out, err)
 		if not ok then
-			log("focus failed", err)
+			log(how .. " failed", err)
 		end
 	end, block)
 end
@@ -330,7 +331,7 @@ end
 -- `fresh`: the `tern ls` a `refresh` plan asked for, as attached blocks.
 -- `s.ids` stay until the block closes: a Split that fails to open never ran
 -- `hc run`.
-local function act(s: State, intent: SplitPlan.Intent, fresh: { [string]: number }?)
+local function act(s: State, intent: SplitPlan.Intent, fresh: { [string]: TerminalList.Attached }?)
 	local tern_exe = tern_bin()
 	local p = split_plan.plan(intent, {
 		hc = split_command.hc_bin(),
@@ -354,12 +355,12 @@ local function act(s: State, intent: SplitPlan.Intent, fresh: { [string]: number
 			s.busy = false
 			act(s, intent, terminal_list.attached(out, s.panes))
 		end)
-	elseif p.kind == "focus" then
+	elseif p.kind == "focus" or p.kind == "unpark" then
 		-- Close this block first, so its closing doesn't take the focus back;
 		-- the process outlives the block.
 		log("already open in", p.block)
 		s.cx:exit(0)
-		focus(tern_exe :: string, p.block)
+		show(tern_exe :: string, p.kind, p.block)
 	elseif p.kind == "link" then
 		log("open by link", p.url)
 		s.cx:open(p.url)
@@ -380,7 +381,7 @@ local function act(s: State, intent: SplitPlan.Intent, fresh: { [string]: number
 			-- Close this block first, so its closing doesn't move the focus.
 			s.cx:exit(0)
 			if block then
-				focus(tern_exe :: string, block)
+				show(tern_exe :: string, "focus", block)
 			end
 		end, s.target)
 	end

@@ -15,6 +15,7 @@
 -- asks `tern ls` afresh first.
 
 local SplitCommand = require("./split_command")
+local TerminalList = require("./terminal_list")
 
 export type Intent =
 	{ kind: "attach", address: string, cwd: string }
@@ -28,16 +29,18 @@ export type Env = {
 	side: "right" | "down",
 	win: string?, -- glimpse: the token of the window that opened the block
 	target: string, -- a block of its own: the pane `tern split` splits
-	attached: { [string]: number }, -- address → the block running `hc attach` on it
+	attached: { [string]: TerminalList.Attached }, -- address → the block running `hc attach` on it
 	fresh: boolean, -- `attached` comes from a `tern ls` asked after Enter
 }
 
 -- `toast` message and hint are locale keys. `refresh`: ask `tern ls` afresh
--- and plan again with it as `attached`, `fresh` set.
+-- and plan again with it as `attached`, `fresh` set. `unpark`: bring the parked
+-- block back in a tab of its own, which also focuses it.
 export type Plan =
 	{ kind: "toast", message: string, hint: string? }
 	| { kind: "refresh" }
 	| { kind: "focus", block: string }
+	| { kind: "unpark", block: string }
 	| { kind: "link", url: string }
 	| { kind: "split", argv: { string } }
 
@@ -82,7 +85,11 @@ return function(tern: any)
 		if intent.kind == "attach" and env.tern then
 			local existing = env.attached[intent.address]
 			if existing then
-				return { kind = "focus", block = tostring(existing) }
+				local block = tostring(existing.block)
+				if existing.parked then
+					return { kind = "unpark", block = block }
+				end
+				return { kind = "focus", block = block }
 			end
 		end
 		local hc = env.hc

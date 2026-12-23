@@ -109,9 +109,9 @@ end)
 
 t.test("blocks already attached, a Split's hp- name mapped back to its address", function()
 	local l = join()
-	t.eq(l.attached.t53, 5312874545153, "a live Split, not the closed one before it")
-	t.eq(l.attached.t51, 5265629904941)
-	t.eq(l.attached.t63, 5312874545999, "started by the Split, by name")
+	t.eq(l.attached.t53, { block = 5312874545153, parked = false }, "a live Split, not the closed one before it")
+	t.eq(l.attached.t51, { block = 5265629904941, parked = false })
+	t.eq(l.attached.t63, { block = 5312874545999, parked = false }, "started by the Split, by name")
 	t.eq(l.attached.t2q, nil, "no block on it")
 	t.eq(by_address(l).t63.name, "hp-0123456789abcdef")
 end)
@@ -119,9 +119,22 @@ end)
 t.test("attached alone, as a Split is about to open: names mapped by the listed Terminals", function()
 	local l = join()
 	local a = terminal_list.attached(fixture.tern_ls, l.terminals)
-	t.eq({ a.t53, a.t63 }, { 5312874545153, 5312874545999 })
+	t.eq({ a.t53, a.t63 }, { { block = 5312874545153, parked = false }, { block = 5312874545999, parked = false } })
 	t.eq(terminal_list.attached("", l.terminals), {})
 	t.eq(terminal_list.attached(fixture.tern_ls, {}).t63, nil, "no Terminals, no name to map")
+end)
+
+t.test("a parked block counts as attached, after any block in a tab", function()
+	local function block(id: number, addr: string, live: boolean): string
+		return string.format('{"id":%d,"live":%s,"exited":null,"command":"hc attach %s"}', id, tostring(live), addr)
+	end
+	local tern_ls = '{"sessions":[{"parked":['
+		.. table.concat({ block(1, "t1", true), block(2, "t2", true), block(3, "t3", false) }, ",")
+		.. ']},{"tabs":[{"blocks":[' .. block(4, "t2", true) .. "]}]}]}"
+	t.eq(terminal_list.attached(tern_ls, {}), {
+		t1 = { block = 1, parked = true },
+		t2 = { block = 4, parked = false },
+	})
 end)
 
 t.test("without terminal.list the list still works, outside any Space", function()
@@ -133,7 +146,7 @@ t.test("without terminal.list the list still works, outside any Space", function
 	-- No Space to name it by: its address.
 	t.eq({ terms.t60.where, terms.t60.space, terms.t60.tab }, { "t60", "t60", "t60" })
 	t.eq(terms.t63.program, "zsh", "the program it started with")
-	t.eq(l.attached.t53, 5312874545153)
+	t.eq(l.attached.t53, { block = 5312874545153, parked = false })
 end)
 
 t.test("terminal.list is read from its first line", function()

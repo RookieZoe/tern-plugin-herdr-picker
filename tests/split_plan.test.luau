@@ -45,6 +45,8 @@ end
 local ATTACH: SplitPlan.Intent = { kind = "attach", address = "w-12", cwd = "/Users/me/src" }
 local START: SplitPlan.Intent = { kind = "start", dir = "/Users/me/src", command = "claude" }
 
+local ON_31 = { block = 31, parked = false }
+
 local START_REQ = {
 	kind = "start",
 	name = "hp-cdcdcdcdcdcdcdcd",
@@ -85,13 +87,19 @@ t.test("a start into an existing space keeps that space's id", function()
 end)
 
 t.test("a glimpse never asks tern ls again: the list's own attached decides", function()
-	t.eq(split_plan.plan(ATTACH, glimpse({ attached = { ["w-12"] = 31 } })), { kind = "focus", block = "31" })
+	t.eq(split_plan.plan(ATTACH, glimpse({ attached = { ["w-12"] = ON_31 } })), { kind = "focus", block = "31" })
 	t.eq(split_plan.plan(ATTACH, glimpse()).kind, "link")
 end)
 
 t.test("an attached Terminal is focused even without hc; without tern it opens again", function()
-	t.eq(split_plan.plan(ATTACH, glimpse({ hc = false, attached = { ["w-12"] = 31 } })), { kind = "focus", block = "31" })
-	t.eq(split_plan.plan(ATTACH, glimpse({ tern = false, attached = { ["w-12"] = 31 } })).kind, "link")
+	t.eq(split_plan.plan(ATTACH, glimpse({ hc = false, attached = { ["w-12"] = ON_31 } })), { kind = "focus", block = "31" })
+	t.eq(split_plan.plan(ATTACH, glimpse({ tern = false, attached = { ["w-12"] = ON_31 } })).kind, "link")
+end)
+
+t.test("a Terminal in a parked block brings that block back, in either kind of block", function()
+	local attached = { ["w-12"] = { block = 31, parked = true } }
+	t.eq(split_plan.plan(ATTACH, glimpse({ attached = attached })), { kind = "unpark", block = "31" })
+	t.eq(split_plan.plan(ATTACH, own({ fresh = true, attached = attached })), { kind = "unpark", block = "31" })
 end)
 
 t.test("no hc is a toast in either kind of block", function()
@@ -111,8 +119,8 @@ t.test("a block of its own needs the tern CLI", function()
 end)
 
 t.test("a block of its own asks tern ls afresh before an attach, then decides", function()
-	t.eq(split_plan.plan(ATTACH, own({ attached = { ["w-12"] = 31 } })), { kind = "refresh" })
-	t.eq(split_plan.plan(ATTACH, own({ fresh = true, attached = { ["w-12"] = 31 } })), { kind = "focus", block = "31" })
+	t.eq(split_plan.plan(ATTACH, own({ attached = { ["w-12"] = ON_31 } })), { kind = "refresh" })
+	t.eq(split_plan.plan(ATTACH, own({ fresh = true, attached = { ["w-12"] = ON_31 } })), { kind = "focus", block = "31" })
 end)
 
 t.test("a block of its own splits its target with the attach command and its folder", function()
