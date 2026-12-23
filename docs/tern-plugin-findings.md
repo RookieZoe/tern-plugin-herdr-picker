@@ -71,7 +71,9 @@ end the touch-only limit under [iOS](#ios).
 
 Tern has no plugin update: no command, and it never compares versions. `tern plugin install <src>
 --force` is the only way, and it installs the tip of the default branch, not a release. A copy from
-git carries `.tern-origin.json` (`url`, `path`, `commit`).
+git carries `.tern-origin.json` (`url`, `path`, `commit`). So the plugin updates itself since 0.5.12
+(`plugin/update.luau`): it asks GitHub for the latest release and installs that tag's archive as a
+local folder, in a tab opened with `tern new tab` (a glimpse block can't name a pane to split).
 
 ## Command palette
 
@@ -326,8 +328,8 @@ Checked on Tern 0.9.36, on screen (2026-11-27). Tern's docs: https://docs.stenci
 
 ## Randomness
 
-- Luau's `math.random` in Tern's VM starts from the same seed on every load, and `os.time` isn't
-  there to reseed it (a table's address doesn't help either). Two plugin loads made the same
+- Luau's `math.random` in Tern's VM starts from the same seed on every load, and `os.time` wasn't
+  there to reseed it (it is on Tern 1.0.2) (a table's address doesn't help either). Two plugin loads made the same
   "random" herdr space and tab ids, so a new space landed in an older one. Get random bytes from
   the OS instead: `od -An -N32 -tx1 /dev/urandom` (Windows: `[guid]::NewGuid()` in PowerShell).
 - `tern.fs.read` can't read `/dev/urandom`: without `max_bytes` it reads forever, and with

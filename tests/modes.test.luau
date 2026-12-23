@@ -24,6 +24,7 @@ local function fake(): (Mode.Host, { { any } })
 		load_drives = rec("load_drives"),
 		choose_launch = rec("choose_launch"),
 		act = rec("act"),
+		update = rec("update"),
 		icon_of = function(program: string): string?
 			return if program == "claude" then "provider-anthropic" else nil
 		end,
@@ -122,6 +123,18 @@ t.test("home lists the three modes and filters them by the query", function()
 	local m = build("home")
 	t.eq(ids(m.rows(state())), { "pick", "space", "tab" })
 	t.eq(ids(m.rows(state({ query = "home.space" }))), { "space" })
+end)
+
+t.test("home offers a newer Release last, and its row installs it", function()
+	local host, calls = fake()
+	local home = FACTORIES.home(stub(), host)
+	local s = state({ update = "0.6.0" })
+	t.eq(ids(home.rows(s)), { "pick", "space", "tab", "update" })
+	t.eq(home.rows(s)[4].item.label, "home.update{version=0.6.0}")
+	home.activate(s, "update")
+	t.eq(calls, { { "update" } })
+	local win = FACTORIES.home(stub({ os = "windows" }), host)
+	t.eq(win.rows(s)[4].item.detail, "home.update_page_detail")
 end)
 
 t.test("home's row enters the mode it names", function()

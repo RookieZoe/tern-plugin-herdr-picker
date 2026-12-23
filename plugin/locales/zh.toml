@@ -11,6 +11,9 @@ space = "新建 space"
 space_detail = "在一个文件夹里新建 herdr space"
 tab = "新建标签页"
 tab_detail = "给某个 herdr space 加一个标签页"
+update = "更新到 {version}"
+update_detail = "安装新版 Herdr Picker"
+update_page_detail = "Herdr Picker 有新版本，打开它的发布页"
 
 [sheet]
 home_placeholder = "Herdr…"
@@ -78,6 +81,11 @@ detecting_reason = "仍在查找"
 failed = "无法查找 Agent CLI"
 failed_reason = "hc exec 失败"
 
+[update]
+doing = "正在把 Herdr Picker 更新到 {version}…"
+done = "已更新。如果你从别的机器连接这台主机，或从这台机器连接别的主机，请在那边也更新插件。按回车关闭。"
+failed = "更新失败，已安装的版本没有变化。按回车关闭。"
+
 [error]
 timed_out = "超时"
 no_hc = "找不到 hc。请把 HC_BIN 设为它的完整路径。"
@@ -89,6 +97,7 @@ no_hc_toast = "Herdr：找不到 hc"
 no_hc_hint = "请把 HC_BIN 设为它的完整路径。"
 no_id = "Herdr：无法为新标签页生成 id"
 no_tern = "Herdr：找不到 tern CLI"
+update_failed = "Herdr：无法为更新打开标签页"
 split_failed = "Herdr：tern split 失败"
 cant_open_block = "Herdr：无法打开 block"
 not_installed = "这台主机上没有安装 Herdr Picker"

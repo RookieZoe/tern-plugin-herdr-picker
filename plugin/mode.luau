@@ -53,6 +53,7 @@ export type State = {
 	clis: { Found }?, -- the Agent CLIs installed here; nil until detected
 	clis_failed: boolean, -- detection failed: only the plain terminal is offered
 	launch: Launch?, -- launch: what the chosen row starts
+	update: string?, -- the newer Release of this plugin, once known
 	busy: boolean, -- a `tern ls` or `tern split` for Enter is running; keys and clicks wait
 	cx: any, -- the block's BlockCx; only host.luau uses it
 }
@@ -76,6 +77,7 @@ export type Host = {
 	-- On to the last step for a new terminal in `dir` (in space `space`).
 	choose_launch: (s: State, dir: string, space: string?, name: string?) -> (),
 	act: (s: State, intent: SplitPlan.Intent) -> (), -- carry out what Enter asks for
+	update: (s: State) -> (), -- install the Release `s.update`
 	icon_of: (program: string) -> string?, -- a known program's Tern icon
 }
 

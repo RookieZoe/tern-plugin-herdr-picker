@@ -31,6 +31,20 @@ tern plugin link ./tern-plugin-herdr-picker/plugin
 tern plugin reload herdr-picker
 ```
 
+### Updates
+
+When a newer release is out, the Herdr block's first page ends with **Update to …**. ↵ on it installs
+that release in a new tab, which shows the progress and any error, and Tern reloads the plugin. It
+updates the copy on the host the block runs on; a copy on another machine needs its own update.
+
+On Windows the row opens the release's page instead, since Tern keeps an installed plugin's files open.
+Download the zip there, unzip it, copy the files in its `herdr-picker` folder over
+`<tern plugin dir>\herdr-picker`, and run `tern plugin reload herdr-picker`.
+
+To know, the block asks GitHub for the latest release at most once a day, and sends nothing about you.
+Set `HERDR_PICKER_UPDATE_CHECK=0` where Tern's session daemon starts to turn it off. A copy linked with
+`tern plugin link` never asks.
+
 ### On a remote host
 
 To use the plugin in a window attached to another machine's Tern (`tern remote`), install it on

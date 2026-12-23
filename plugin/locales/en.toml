@@ -12,6 +12,9 @@ space = "New space"
 space_detail = "start a herdr space in a folder"
 tab = "New tab"
 tab_detail = "add a tab to a herdr space"
+update = "Update to {version}"
+update_detail = "install the new Herdr Picker"
+update_page_detail = "a new Herdr Picker is out; opens its page"
 
 [sheet]
 home_placeholder = "Herdr…"
@@ -79,6 +82,11 @@ detecting_reason = "Still looking"
 failed = "Couldn't look for agent CLIs"
 failed_reason = "hc exec failed"
 
+[update]
+doing = "Updating Herdr Picker to {version}…"
+done = "Updated. If you open this host from another machine, or this machine opens other hosts, update the plugin there too. Press Enter to close."
+failed = "The update failed; the installed version is unchanged. Press Enter to close."
+
 [error]
 timed_out = "timed out"
 no_hc = "Can't find hc. Set HC_BIN to its full path."
@@ -90,6 +98,7 @@ no_hc_toast = "Herdr: can't find hc"
 no_hc_hint = "Set HC_BIN to its full path."
 no_id = "Herdr: couldn't make an id for the new tab"
 no_tern = "Herdr: can't find the tern CLI"
+update_failed = "Herdr: can't open a tab for the update"
 split_failed = "Herdr: tern split failed"
 cant_open_block = "Herdr: can't open the block"
 not_installed = "Herdr Picker isn't installed on this host"

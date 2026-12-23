@@ -29,6 +29,17 @@ tern plugin link ./tern-plugin-herdr-picker/plugin
 tern plugin reload herdr-picker
 ```
 
+### 更新
+
+有新版本发布时，Herdr block 首页的最后一行会是 **更新到 …**。在它上面按 ↵，会在一个新标签页里安装该版本，
+进度和报错都看得见，装完 Tern 会重新加载插件。它只更新 block 所在主机上的那一份，别的机器上的要另外更新。
+
+在 Windows 上，这一行改为打开该版本的发布页，因为 Tern 会一直占用已安装插件的文件。在那里下载 zip 并解压，把其中
+`herdr-picker` 文件夹里的文件覆盖到 `<tern plugin dir>\herdr-picker`，再运行 `tern plugin reload herdr-picker`。
+
+为了知道有没有新版本，block 每天最多向 GitHub 查询一次最新发布，不发送任何关于你的信息。在 Tern 会话守护进程启动的
+环境里设置 `HERDR_PICKER_UPDATE_CHECK=0` 可以关闭。用 `tern plugin link` 链接的副本从不查询。
+
 ### 在远程主机上
 
 要在连接到另一台机器的 Tern（`tern remote`）的窗口里使用插件，除了你自己的机器，那台机器上也要装。在主机的 shell 里

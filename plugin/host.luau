@@ -46,6 +46,9 @@ local TerminalList = require("./terminal_list")
 local terminal_list = TerminalList(tern)
 -- The programs known (Agent or tool, and their icons) and the Agent CLI lookup.
 local programs = require("./programs")(tern)
+-- The plugin's own updates: when to look, what is newer, how to install it.
+local Update = require("./update")
+local update = Update(tern)
 
 local t = mode.t
 
@@ -400,6 +403,89 @@ local function choose_launch(s: State, dir: string, space: string?, name: string
 end
 
 ---------------------------------------------------------------------------
+-- Updating the plugin
+--
+-- update.luau decides; this reads the manifest and kv, asks GitHub, and opens
+-- the tab that installs the Release.
+
+local UPDATE_KEY = "update"
+
+local function installed_version(): string?
+	local ok, text = pcall(tern.fs.read, join(tern.plugin.dir, "plugin.toml"))
+	return if ok then update.version(text) else nil
+end
+
+local function seen_release(): Update.Seen?
+	local ok, stored = pcall(tern.kv.get, UPDATE_KEY)
+	return if ok then update.seen(stored) else nil
+end
+
+-- Puts a newer Release into `s.update`: the one seen last at once, then, once
+-- a day, what GitHub says now. A failed look says nothing and is tried again
+-- the next time a block opens.
+local function check_update(s: State)
+	local current = installed_version()
+	if not current or not update.enabled(tern.plugin.dir) then
+		return
+	end
+	local function offer(latest: string)
+		s.update = if update.newer(latest, current) then latest else nil
+	end
+	local seen = seen_release()
+	if seen then
+		offer(seen.latest)
+	end
+	if not update.due(seen, os.time()) then
+		return
+	end
+	tern.fetch(update.latest_url, { timeout_ms = TIMEOUT_MS }, function(r: FetchResult)
+		local latest = if r.status == 200 then update.parse_latest(r.body) else nil
+		if not latest then
+			log("update check failed", r.error or r.status)
+			return
+		end
+		-- Not kept (a kv file that can't be written): the next open looks again.
+		pcall(tern.kv.set, UPDATE_KEY, { at = os.time(), latest = latest })
+		offer(latest)
+		s.cx:render()
+	end)
+end
+
+-- Installs `s.update` in a tab of its own, or opens its page where Tern can't
+-- replace a running plugin. Installing reloads the plugin, so the block closes.
+local function install_update(s: State)
+	local version = s.update
+	if not version then
+		return
+	end
+	if not update.in_place() then
+		s.cx:open(update.page(version))
+		s.cx:exit(0)
+		return
+	end
+	local tern_exe = tern_bin()
+	if not tern_exe then
+		s.cx:toast("error", t("error.no_tern"))
+		return
+	end
+	s.busy = true
+	run(update.argv(tern_exe, version, {
+		doing = t("update.doing", { version = version }),
+		done = t("update.done"),
+		failed = t("update.failed"),
+	}), nil, function(ok, _out, err)
+		s.busy = false
+		if ok then
+			s.cx:exit(0)
+		else
+			log("tern new tab failed", err)
+			s.cx:toast("error", t("error.update_failed"), err)
+			s.cx:render()
+		end
+	end, s.target)
+end
+
+---------------------------------------------------------------------------
 -- Modes
 --
 -- Each mode is one table, from its module mode_<name>.luau (see mode.luau):
@@ -428,6 +514,7 @@ local host: Mode.Host = {
 	load_drives = load_drives,
 	choose_launch = choose_launch,
 	act = act,
+	update = install_update,
 	icon_of = programs.icon_of,
 }
 
@@ -586,6 +673,9 @@ tern.block.define("herdr", {
 		if MODES[mode].launches then
 			detect_clis(s)
 			refresh_ids(s)
+		end
+		if mode == "home" then
+			check_update(s)
 		end
 		return s
 	end,
