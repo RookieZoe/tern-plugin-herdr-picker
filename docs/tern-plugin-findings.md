@@ -46,6 +46,33 @@ here:
   a drop zone's `data-drop-accept` filters payloads; `tern.ui.md` takes the text's folder. None is
   used here.
 
+Rechecked against Tern 1.0.2 (2026-12-23), whose source is now public
+([stencil-hq/tern](https://github.com/stencil-hq/tern), changelog in `app/tern/CHANGELOG.md`). What
+0.5.12 takes from 0.9.59 to 1.0.2:
+- `tern.command` with an id already registered replaces that command's default keys too, so
+  registering it again without `keys` drops the shortcut. Up to 0.5.11 the window half did that on a
+  `locale` event. See [Internationalization](#internationalization).
+- `tern ls --json` lists a session's parked blocks in `parked`, blocks of the same shape as a tab's.
+  `tern focus` refuses a parked block ("in no tab"); `tern unpark <block>` brings it back in a new
+  last tab and shows it. Before 1.0.2 parked blocks aren't in any session, so the plugin misses them.
+- Settings › Keyboard lists a plugin command by its `title`, with the optional `description` under it
+  (1.0.1). See [Logs and keys](#logs-and-keys).
+
+Not used: `cx.hosts:send(host, data)` with the host half's `message` event, a request and reply between
+the halves, could replace the link, but a glimpse's link is already sent from an event and reaches one
+window only. `ev.client` tells clients apart, but `cx:open` takes no client. `[icons]` ships SVG icons for the
+manifest, blocks and `tern.command`; the docs name no picker rows. `overlay.panel` and `overlay.modal` take a restricted
+UI bundle, which can't hold a `picker` node: `ui.embed`'s native leaves are code, diff, markdown,
+terminal and web.
+
+On a phone, a tap on the picker's search now engages typing, and the keys reach the block's `key` hook
+(seen in a headless phone window, `tern shot` with `phone`; not yet on a real iPhone). It would
+end the touch-only limit under [iOS](#ios).
+
+Tern has no plugin update: no command, and it never compares versions. `tern plugin install <src>
+--force` is the only way, and it installs the tip of the default branch, not a release. A copy from
+git carries `.tern-origin.json` (`url`, `path`, `commit`).
+
 ## Command palette
 
 - A plugin can't add a category (a tab such as Hosts or Sessions) to the command palette.
@@ -292,11 +319,10 @@ Checked on Tern 0.9.36, on screen (2026-11-27). Tern's docs: https://docs.stenci
   `switch_host`, so 0.5.10's Mac key ⌘⇧H is dropped (`plugin bind left out: the preset binds these
   keys keys="cmd+shift+h" action="plugin.herdr-picker.open"` in `tern.log`). Ctrl+Alt+H is still free
   on PCs. The default chords per action are in `tern docs reference/actions`.
-- Settings › Keyboard lists a plugin command by its action name (`plugin.herdr-picker.open`), with
-  the fixed description "A plugin's action." `tern.command`'s `title` and `group`, localized or not,
-  only reach the palette, and `CommandDef` has no field for that page (Tern 0.9.56). A `ui.shortcut`
-  label does show there, but only for a UI bundle's chord while focus is inside it. Requested upstream in
-  [stencil-hq/tern-sdk#563](https://github.com/stencil-hq/tern-sdk/issues/563).
+- Settings › Keyboard lists a plugin command by its `title`, under its `group` (default: the plugin's
+  name), with `description` as the hint, since Tern 1.0.1. Before, it showed the action name
+  (`plugin.herdr-picker.open`) and a fixed "A plugin's action."
+  ([stencil-hq/tern-sdk#563](https://github.com/stencil-hq/tern-sdk/issues/563)).
 
 ## Randomness
 
@@ -429,13 +455,10 @@ Localization). Checked on macOS with 0.5.8, 2026-12-05, by logging lookups from 
 - A table of labels built when the file loads keeps the language it had then. The host half looks
   its messages up while rendering, and Tern rerenders blocks after a `locale` event. The window
   half registers its commands again from a `locale` handler (`tern.command` with the same id
-  replaces the row; without `keys`, which would bind again). Checked in an isolated Tern
+  replaces the row and its keys, so `keys` goes along each time; up to 0.5.11 it was left out, which on
+  Tern 1.0.2 dropped the shortcut). Checked 0.5.8 in an isolated Tern
   (`TERN_CONFIG_DIR`, `--control`, driven by `tern ctl`): switching zh-Hans → en and reloading
   settings turned an open block and both palette rows English, and ⌘⇧H still worked.
-- The Keyboard page of Preferences lists a plugin command by its action name
-  (`plugin.herdr-picker.open`) with Tern's fixed description "A plugin's action." (插件操作。), not by
-  its `title`. Up to Tern 0.9.52, `tern.command` takes no description and the manifest's `l10n`
-  doesn't reach commands, so the plugin can't translate that row (checked 2026-12-11).
 - The picker node's own texts built from `noun` are Tern's, in Tern's language: with `noun = "文件夹"`
   a search with no match reads 没有与"zzz"匹配的文件夹.
 - A remote host has its own `language` (zoe-debian: `zh-Hans`), so the block, drawn there, should
@@ -588,6 +611,12 @@ Checked against Tern 0.9.51 with a probe plugin; details in
 
 ## Testing a plugin
 
+- `tern shot SCENARIO --theme light` (Tern 1.0.2) runs a script in a headless window, with
+  `plugins load DIR` as its first line; `tern plugin test DIR` does the same without that line, in both
+  themes. Both halves load and the Herdr block opens. `plugins expect` doesn't see a `layer`, where the
+  picker is, and times out after 20 s: wait with `expect-node ".pk-row[data-v=pick]"`. Write keys in
+  lower case (`key ctrl+alt+h`; `H` adds Shift). There is no session daemon, so point `HC_BIN` and
+  `TERN_EXE` at stand-in scripts and read what they were called with.
 - `tern plugin install <dir> --force` replaces an installed copy; `tern plugin link <dir>` uses the
   directory in place. `tern plugin list --json` shows `status` and `problems` after a reload.
 - On Windows, `install --force` fails with "os error 32" while Tern runs (the installed files are
